@@ -1593,7 +1593,7 @@ button.kb-focus, input.kb-focus, .vs-sel-tile.kb-focus { outline: 2px solid #ffd
 .sp-fill { height: 100%; width: 0; background: #ffd54a; transition: width 0.25s; }
 .sp-gauge.sp-full .sp-fill { background: #fff3b0; animation: spBlink 0.6s infinite alternate; }
 @keyframes spBlink { from { opacity: 0.5; } to { opacity: 1; box-shadow: 0 0 8px 2px #ffd54a; } }
-#spCard { left: auto; right: 8px; top: 6px; transform: none; z-index: 4; width: 42px; height: 60px; }
+#spCard { left: 8px; right: auto; top: 6px; transform: none; z-index: 4; width: 42px; height: 60px; }
 #spCard.sp-off { filter: grayscale(1) brightness(0.55); opacity: 0.7; cursor: default; box-shadow: none; border-color: #777; }
 #spCard.sp-on { cursor: pointer; animation: spCardPulse 0.8s infinite alternate; }
 @keyframes spCardPulse { from { transform: scale(1); } to { transform: scale(1.08); } }
