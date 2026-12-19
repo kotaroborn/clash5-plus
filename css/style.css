@@ -1,0 +1,1601 @@
+/* 技名ポップ用の8bit風フォント(Press Start 2P、SIL Open Font License。assets/fonts/OFL-PressStart2P.txt、2026-10-03) */
+@font-face { font-family: 'Press Start 2P'; src: url('../assets/fonts/PressStart2P-Regular.ttf') format('truetype'); font-display: swap; }
+        * { box-sizing: border-box; touch-action: manipulation; }
+        html, body { margin: 0; height: 100%; }
+        body {
+            background: #000; color: #fff; font-family: sans-serif;
+            width: 100vw; height: 100vh; /* dvh未対応の古いブラウザ向けフォールバック */
+            width: 100dvw; height: 100dvh; /* モバイルSafari等でアドレスバーの表示/非表示により実際に見える高さが変わる問題に対応(vhはアドレスバーが隠れた状態の最大値を指すため、表示中は実際の可視範囲とズレることがある) */
+            display: flex; align-items: center; justify-content: center;
+            overflow: hidden;
+        }
+        :root {
+            --safe-top: env(safe-area-inset-top, 0px); /* 通常のSafari表示ではこのまま(ブラウザのアドレスバー等が別途余白になるため) */
+            --hdr-h: calc(74px + var(--safe-top)); /* gameHeaderの高さ(HPバー下の名前表示ぶん+セーフエリア分を含む) */
+            --ui-h: 250px; /* ui(slots+handWrap+controls+padding)のおおよその高さ */
+            --app-w: min(100vw, 520px, calc((100vh - var(--hdr-h) - var(--ui-h)) * 960 / 560)); /* dvh未対応の古いブラウザ向けフォールバック */
+            --app-w: min(100dvw, 520px, calc((100dvh - var(--hdr-h) - var(--ui-h)) * 960 / 560)); /* モバイルSafari等の対応(bodyと同じ理由) */
+        }
+        /* ホーム画面追加→ウェブアプリとして起動した場合(display-mode: standalone)、ブラウザのアドレスバー等が無くなり
+           画面いっぱいに表示される。この時、実機ではenv(safe-area-inset-top)の値だけではDynamic Island/ノッチとの
+           余白が不足するケースがあるため、最低保証の余白(59px、Dynamic Island搭載機種のステータスバー相当)を追加する。
+           通常のSafari表示(display-mode: browser)では、このメディアクエリ自体が適用されず、envの値のみが使われる。 */
+        @media (display-mode: standalone) {
+            :root { --safe-top: max(env(safe-area-inset-top, 0px), 59px); }
+        }
+        #appRoot {
+            /* 幅を基準にcanvas比率(960:560)から高さを算出し、全シーンで同じサイズになるよう固定する */
+            width: var(--app-w);
+            height: calc(var(--hdr-h) + var(--app-w) * 560 / 960 + var(--ui-h));
+            display: flex; flex-direction: column;
+            background: #000;
+            overflow: hidden;
+            position: relative;
+            margin: auto;
+            box-shadow: 0 0 24px rgba(0,0,0,0.8);
+        }
+        /* ------- 起動直後のNOW LOADING表示: 最低限の画像が揃うまでappRootの最前面に重ねる ------- */
+        #nowLoadingScreen {
+            position: absolute; inset: 0; z-index: 999;
+            background: #000;
+            display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+            transition: opacity 0.3s ease-out;
+        }
+        #nowLoadingText {
+            color: #ccc; font-size: 13px; font-weight: 700; letter-spacing: 3px;
+            animation: nowLoadingPulse 1.4s ease-in-out infinite;
+        }
+        @keyframes nowLoadingPulse {
+            0%, 100% { opacity: 0.35; }
+            50% { opacity: 1; }
+        }
+        #nowLoadingBarTrack {
+            width: 160px; height: 6px; border-radius: 999px;
+            background: #222; overflow: hidden;
+        }
+        #nowLoadingBar {
+            width: 0%; height: 100%; border-radius: 999px;
+            background: #ccc;
+            transition: width 0.15s ease-out;
+        }
+        #nowLoadingPercent { color: #888; font-size: 11px; letter-spacing: 1px; }
+        /* ------- バトル/ストーリー開始前などの簡易ローディング表示(起動時のNOW LOADINGとは別の軽量版) ------- */
+        #sceneLoadingScreen {
+            position: absolute; inset: 0; z-index: 998; /* NOW LOADING(999)より低いが、他の全シーンより前面 */
+            background: #000;
+            display: none; align-items: center; justify-content: center;
+            opacity: 0; transition: opacity 0.2s ease-out;
+        }
+        #sceneLoadingScreen.show { display: flex; }
+        #sceneLoadingText {
+            color: #ccc; font-size: 13px; font-weight: 700; letter-spacing: 3px;
+            animation: nowLoadingPulse 1.4s ease-in-out infinite; /* NOW LOADINGと同じ明滅アニメーションを共用 */
+        }
+        #gameHeader {
+            height: var(--hdr-h);
+            padding-top: var(--safe-top); /* 第26条: 時計回避余白。--hdr-hが同じ分を含むため、ここではヘッダー自体が伸びる(中身が圧縮されない) */
+            background: #111; display: flex; justify-content: space-between; align-items: center;
+            padding-left: 10px; padding-right: 10px; border-bottom: 2px solid #555;
+        }
+        .hp-col { width: 35%; display: flex; flex-direction: column; gap: 3px; }
+        .hp-wrap { width: 100%; height: 20px; position: relative; }
+        .hp-bar-bg { position:absolute; inset:0; background:#400; border: 2px solid #fff; }
+        .hp-yellow { position:absolute; top:0; left:0; height:100%; background:#dd0; transition: width 0.6s linear; }
+        .hp-red { position:absolute; top:0; left:0; height:100%; background:#f00; transition: width 0.05s linear; }
+        /* 味方は敵と左右対称に、画面中心側(右基準)から残るようにする。左側から減っていく見た目になる */
+        #hpP_y, #hpP { left: auto; right: 0; }
+        /* HPバー下のキャラクター名。味方は左揃え、敵は右揃え */
+        .char-name { font-size: 11px; font-weight: bold; color: #ccc; letter-spacing: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        #playerName { text-align: left; }
+        #enemyName { text-align: right; }
+        #turnDisplay { text-align:center; font-weight:900; line-height:1.1; }
+        #turnStageLabel { font-size: 8px; font-weight: 700; color: #999; letter-spacing: 0.5px; line-height: 1.4; }
+        #gameArea {
+            width: 100%;
+            aspect-ratio: 960 / 560; /* canvas内部解像度と完全に一致させ、左右の黒帯を無くす */
+            flex: none; position: relative;
+            background: #000; /* canvas側で背景を描くまでは真っ暗 */
+            overflow: hidden;
+        }
+        canvas { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; display:block; background: transparent; position: relative; z-index: 2; }
+        #enemySlots { position:absolute; top:6px; left:50%; transform:translateX(-50%); display:flex; gap:4px; z-index: 3; }
+        #enemySlots .slot { width:18px; height:26px; font-size:10px; }
+        #battleStartText {
+            position: absolute; top: 50%; left: -80%;
+            transform: translate(-50%, -50%) scale(1);
+            opacity: 0;
+            display: flex; flex-direction: column; align-items: center; gap: 0;
+            white-space: nowrap; z-index: 20; pointer-events: none;
+        }
+        #battleStageLabel, #battleStartLabel {
+            font-size: 40px; font-weight: 900; letter-spacing: 2px; color: #fff; line-height: 1.05;
+            text-shadow: 0 0 14px rgba(255,255,255,0.8);
+        }
+        #battleStageLabel:empty { display: none; } /* TRAINING MODE等、ステージ表記が無い場合は行自体を詰める */
+        #battleStartText.enter {
+            transition: left 0.65s ease-out, opacity 0.65s ease-out;
+            left: 50%;
+            opacity: 1;
+        }
+        #battleStartText.exit {
+            transition: transform 0.55s ease-in, opacity 0.55s ease-in;
+            transform: translate(-50%, -50%) scale(2.4);
+            opacity: 0;
+        }
+        #ui {
+            background: linear-gradient(to bottom,
+                #000000 0%, #000000 10%,
+                #030702 10%, #030702 20%,
+                #050e04 20%, #050e04 30%,
+                #081506 30%, #081506 40%,
+                #0a1c08 40%, #0a1c08 50%,
+                #0d230a 50%, #0d230a 60%,
+                #0f2a0c 60%, #0f2a0c 70%,
+                #12310e 70%, #12310e 80%,
+                #143810 80%, #143810 90%,
+                #163f12 90%, #163f12 100%
+            ); /* デッキ構築画面と同じ黒→深緑の10段階帯(%指定はこの要素自身の高さが基準なので、狭い領域でもそのまま10等分される) */
+            padding: 10px;
+            padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); /* 第26条: メニュー回避余白 */
+            display: flex; flex-direction: column; gap: 10px;
+        }
+        /* ------- シーン管理 (プロローグ / タイトル / バトル) ------- */
+        .scene { display: none; width: 100%; height: 100%; position: relative; }
+        .scene.active { display: flex; flex-direction: column; }
+        .scene-inner {
+            flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+            gap: 28px; background: #000; padding: 20px; text-align: center;
+        }
+        .prologue-text { color: #999; font-size: 14px; line-height: 1.6; }
+
+        /* ------- ロゴシーン: BORN MAGAZINE presents ------- */
+        #sceneLogo { justify-content: center; align-items: center; }
+        #logoContent {
+            opacity: 0; display: flex; flex-direction: column; align-items: center; gap: 10px;
+        }
+        #logoImg { max-width: 80%; display: block; image-rendering: pixelated; }
+        #logoFallback { display: none; flex-direction: column; align-items: center; gap: 8px; }
+        .logo-main { font-size: 22px; font-weight: 900; letter-spacing: 3px; color: #fff; }
+        .logo-sub { font-size: 13px; letter-spacing: 6px; color: #aaa; }
+
+        /* ------- シネマ演出共通(プロローグ・ストーリーシーンで共用): 画像 + 1文字ずつのテキストを1ブロックにまとめ、中央配置 ------- */
+        #scenePrologue, #sceneStory, #sceneEnding, #sceneSubStoryRead { justify-content: center; align-items: center; }
+        .cine-block { flex: none; display: flex; flex-direction: column; width: 100%; opacity: 0; }
+        .cine-img {
+            width: 100%; aspect-ratio: 2.4 / 1; /* シネマサイズ(ワイド) */
+            background: #000 center top / cover no-repeat; /* 指定サイズの画像を、上側から切り取って表示する */
+            image-rendering: pixelated;
+            position: relative;
+            border-bottom: 2px solid #444;
+            flex: none;
+        }
+        .cine-img-fallback {
+            position: absolute; inset: 0; display: none;
+            align-items: center; justify-content: center;
+            color: #555; font-size: 11px; letter-spacing: 1px;
+            background: repeating-linear-gradient(45deg, #111, #111 8px, #161616 8px, #161616 16px);
+        }
+        .cine-img.placeholder .cine-img-fallback { display: flex; }
+        /* サブストーリーの特殊演出用オーバーレイ(黒→赤フラッシュ等、JS側でopacity/backgroundを細かく制御する。
+           既存の.cine-flash(白一色の単純なフラッシュ)とは別に、2段階の演出を行うため専用の要素にしている) */
+        #subStoryFlash { position: absolute; inset: 0; opacity: 0; pointer-events: none; background: #000; }
+        /* 白フラッシュ演出(プロローグ2画面目等、画面を切り替える瞬間に一瞬光らせてから見せる用) */
+        .cine-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+        .cine-flash.flashing { animation: cineFlash 0.5s ease-out; }
+        @keyframes cineFlash {
+            0% { opacity: 0; }
+            20% { opacity: 1; }
+            60% { opacity: 1; } /* 白一色の状態を少し保持する(この間に裏で画像を差し替えると自然に見える) */
+            100% { opacity: 0; }
+        }
+        /* 暗転演出(プロローグ最終画面等、だんだんぼやけながら黒くフェードアウトする用。真のモザイク/ドット化ではなくぼかし+減光で近い質感を出す)。
+           transitionはJS側でcontent.style.transitionに直接指定する(既存コードが画面ごとにこのプロパティを頻繁に上書きするため、
+           静的なCSSルールで指定すると競合して効かないことがあるため) */
+        /* 継続的にループする小刻みな揺れ(表示されている間ずっと揺れ続ける用) */
+        .cine-img.shaking-loop { animation: cineShakeLoop 0.3s ease-in-out infinite; }
+        @keyframes cineShakeLoop {
+            0%, 100% { transform: translate(0, 0); }
+            25% { transform: translate(-2px, 1px); }
+            50% { transform: translate(2px, -1px); }
+            75% { transform: translate(-1px, -2px); }
+        }
+        /* 隠しタップ発見時のキラキラエフェクト。#storyHiddenTapと同じ中心座標(%指定)に配置し、
+           発見の瞬間だけフェードイン→少し上へ浮かぶ→フェードアウトを1回再生する */
+        #storyHiddenTapSparkle {
+            position: absolute; width: 36px; height: 36px;
+            transform: translate(-50%, -50%);
+            pointer-events: none; opacity: 0;
+            image-rendering: pixelated;
+        }
+        #storyHiddenTapSparkle.playing { animation: hiddenTapSparkle 1.1s ease-out; }
+        @keyframes hiddenTapSparkle {
+            0%   { opacity: 0; transform: translate(-50%, -50%) translateY(0) scale(0.7) scaleX(1); }
+            15%  { opacity: 1; transform: translate(-50%, -50%) translateY(-4px) scale(1.05) scaleX(1); }
+            30%  { opacity: 1; transform: translate(-50%, -50%) translateY(-7px) scale(1.05) scaleX(-1); } /* 反転1回目 */
+            50%  { opacity: 1; transform: translate(-50%, -50%) translateY(-11px) scale(1) scaleX(1); } /* 反転2回目(元向きに戻る) */
+            70%  { opacity: 1; transform: translate(-50%, -50%) translateY(-14px) scale(1) scaleX(-1); } /* 反転3回目 */
+            85%  { opacity: 0.6; transform: translate(-50%, -50%) translateY(-18px) scale(0.97) scaleX(1); } /* 反転4回目 */
+            100% { opacity: 0; transform: translate(-50%, -50%) translateY(-22px) scale(0.95) scaleX(1); }
+        }
+        .cine-textbox {
+            flex: none; height: 130px; background: #000; padding: 16px;
+            display: flex; align-items: flex-start; justify-content: flex-start;
+            border-top: 1px solid #333; border-bottom: 1px solid #333;
+            overflow: hidden;
+        }
+        .cine-text {
+            color: #fff; font-size: 14px; line-height: 1.9; letter-spacing: 0.5px;
+            white-space: pre-wrap; margin: 0;
+        }
+        .cine-text::after {
+            content: '▌'; margin-left: 2px; color: #fff;
+            animation: prologueCursorBlink 0.8s steps(1) infinite;
+        }
+        /* 文末の表示(2026-09-30): 文字送り中は▌、タップ待ちは▼、自動送りは■ */
+        .cine-text[data-cine="tap"]::after { content: '▼'; font-size: 11px; margin-left: 6px; animation-duration: 0.9s; }
+        .cine-text[data-cine="auto"]::after { content: '■'; font-size: 11px; margin-left: 6px; animation-duration: 0.9s; }
+        /* 話し手の名前(「名前「」の部分)は金色 */
+        .cine-speaker { color: #ffd23c; }
+        @keyframes prologueCursorBlink { 50% { opacity: 0; } }
+        .title-logo-wrap { max-width: 80%; position: relative; }
+        #titleLogoImg { max-width: 100%; display: block; image-rendering: pixelated; }
+        .title-logo-fallback { display: none; }
+        .title-logo-fallback-main { font-size: 34px; font-weight: 900; letter-spacing: 3px; }
+        .title-logo-fallback-sub { font-size: 15px; font-weight: 700; letter-spacing: 4px; color: #ccc; margin-top: 4px; }
+        .title-logo-echo {
+            position: absolute; top: 0; left: 0; max-width: 100%; display: block;
+            image-rendering: pixelated; opacity: 0; pointer-events: none; will-change: transform, opacity;
+        }
+        #titleLogoFlash {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            width: 20px; height: 20px; border-radius: 50%; background: #fff;
+            opacity: 0; pointer-events: none; filter: blur(3px);
+        }
+
+        /* ボックスなし・テキストのみのボタン(SKIP/START) */
+        .text-btn {
+            background: none; border: none; color: #fff; font-weight: bold; cursor: pointer;
+            padding: 6px; letter-spacing: 1px;
+        }
+        .text-btn:disabled { opacity: 0.4; }
+        /* タップ時の反応: 明るさとグローを3回チカチカっと点滅させる */
+        .tap-flicker { animation: tapFlicker 0.4s steps(1, end); }
+        @keyframes tapFlicker {
+            0%, 100% { filter: brightness(1); text-shadow: none; }
+            15%, 45%, 75% { filter: brightness(2.4); text-shadow: 0 0 10px rgba(255,255,255,0.95); }
+            30%, 60%, 90% { filter: brightness(1); text-shadow: none; }
+        }
+        #skipBtn, #skipStoryBtn, #subStoryReadSkipBtn {
+            position: absolute; right: 14px; bottom: 14px;
+            font-size: 13px; color: #eee;
+        }
+        /* サブストーリー閲覧画面のみ「戻る」を左下に配置する(右下は上記のSKIPボタン用に空けておく) */
+        #backSubStoryBtn {
+            position: absolute; left: 14px; bottom: 14px;
+            font-size: 13px; color: #eee;
+        }
+        /* タイトルのボタン縦位置: ローカル対戦(VERSUS)の追加に伴い、間隔を6.75%→5.8%に詰めて1段増やした。
+           2026-09-28、100 BATTLE RUSHの追加に伴い、さらに5.2%に詰めてもう1段増やした(BONUSの位置12%は据え置き) */
+        #titleContinueBtn {
+            position: absolute; left: 50%; bottom: 43.2%; transform: translateX(-50%);
+            font-size: 13px; letter-spacing: 3.5px;
+        }
+        #startBtn {
+            position: absolute; left: 50%; bottom: 38%; transform: translateX(-50%);
+            font-size: 13px; letter-spacing: 3.5px;
+        }
+        #trainingBtn {
+            position: absolute; left: 50%; bottom: 32.8%; transform: translateX(-50%);
+            font-size: 13px; letter-spacing: 3.5px; color: #bbb;
+        }
+        #versusBtn {
+            position: absolute; left: 50%; bottom: 27.6%; transform: translateX(-50%);
+            font-size: 13px; letter-spacing: 3.5px; color: #bbb;
+        }
+        #onlineBtn { /* オンライン対戦(2026-10-03)。縦位置はlayoutTitleMenuが表示中のボタンだけで詰めて決める */
+            position: absolute; left: 50%; bottom: 22.4%; transform: translateX(-50%);
+            font-size: 13px; letter-spacing: 3.5px; color: #bbb; white-space: nowrap;
+        }
+        #rushBtn {
+            position: absolute; left: 50%; bottom: 22.4%; transform: translateX(-50%);
+            font-size: 13px; letter-spacing: 3.5px; color: #bbb; white-space: nowrap;
+        }
+        #optionBtn {
+            position: absolute; left: 50%; bottom: 17.2%; transform: translateX(-50%);
+            font-size: 13px; letter-spacing: 3.5px; color: #888;
+        }
+        #bonusContentsBtn {
+            position: absolute; left: 50%; bottom: 12%; transform: translateX(-50%);
+            font-size: 13px; letter-spacing: 3.5px; color: #888; line-height: 1.4;
+        }
+
+        /* ------- デッキ編成シーン ------- */
+        /* 背景: 黒(上)〜深緑(下)を、なめらかなグラデーションではなく10%刻みの帯(色が段階的にパッと切り替わる)で表現する。
+           同じ色を隣り合う%位置に2回指定することで、その区間内は単色のまま、境目でハードに切り替わるようにしている。 */
+        #sceneDeck {
+            background: linear-gradient(to bottom,
+                #000000 0%, #000000 10%,
+                #030702 10%, #030702 20%,
+                #050e04 20%, #050e04 30%,
+                #081506 30%, #081506 40%,
+                #0a1c08 40%, #0a1c08 50%,
+                #0d230a 50%, #0d230a 60%,
+                #0f2a0c 60%, #0f2a0c 70%,
+                #12310e 70%, #12310e 80%,
+                #143810 80%, #143810 90%,
+                #163f12 90%, #163f12 100%
+            );
+        }
+        #sceneDeck .scene-inner { background: transparent; } /* .scene-inner共通の黒背景(#000)が、上のグラデーションを覆い隠してしまうため、この画面限定で透過にする */
+        .deck-row { display: flex; align-items: center; gap: 14px; }
+        .deck-card-icon { width: 26px; height: 37px; object-fit: contain; image-rendering: pixelated; flex: none; }
+        .deck-label { width: 70px; text-align: left; font-weight: bold; letter-spacing: 1px; }
+        .deck-btn {
+            width: 34px; height: 34px; border-radius: 50%; background: #444; color: #fff;
+            border: none; font-size: 18px; font-weight: bold; cursor: pointer;
+            display: flex; align-items: center; justify-content: center; padding: 0; line-height: 1;
+        }
+        .deck-count { width: 28px; text-align: center; font-size: 18px; font-weight: bold; }
+        #deckTotalText { color: #ccc; font-size: 13px; }
+        #deckConfirmBtn {
+            position: absolute; left: 50%; bottom: 20%; transform: translateX(-50%);
+            font-size: 15px; letter-spacing: 4px;
+            background: #a00; color: #fff; padding: 14px 52px; /* GO!ボタンと同じ赤系のボタンらしい見た目にする */
+        }
+        #deckConfirmBtn:disabled { background: #333; }
+        #deckConfirmBtn:active:not(:disabled) { transform: translateX(-50%) scale(0.93); } /* 中央寄せ用のtranslateXを、共通の押下時scaleと両立させる */
+
+        /* ------- 手札(カード)UI: 重ならない横並び。中心ほど高く、左右ほど下がる ------- */
+        #handWrap { position: relative; height: 90px; }
+        #handRow { position: relative; width: 100%; height: 100%; }
+        .card {
+            position: absolute; top: 0; left: 50%;
+            width: 42px; height: 60px;
+            border: 2px solid #fff; border-radius: 4px;
+            display: flex; align-items: center; justify-content: center;
+            font-weight: bold; font-size: 16px; background: #345; color: #fff;
+            background-size: cover; background-position: center; image-rendering: pixelated;
+            transform-origin: 50% 50%; /* 回転は中心軸。高さ(top)には一切影響しない */
+        }
+        .card.empty { border-style: dashed; border-color: #888; opacity: 0.4; background-color: #222; }
+        /* カードの裏面(バトル開始時、めくられる前の状態)。card_back.PNGが無ければ縞模様にフォールバック */
+        .card.card-back {
+            background-image: repeating-linear-gradient(45deg, #234 0, #234 6px, #2a3f5f 6px, #2a3f5f 12px);
+            border-color: #6a8;
+        }
+        .card.filled { cursor: pointer; }
+
+        /* ------- デッキ残数表示(枚数のみ・手札の右下) ------- */
+        #deckInfo {
+            position: absolute; right: 2px; bottom: -2px; z-index: 5;
+            font-size: 11px; color: #ccc;
+            background: rgba(0,0,0,0.45); padding: 2px 7px; border-radius: 4px;
+            transition: opacity 0.1s linear;
+        }
+        #deckRefreshLabel {
+            position: absolute; right: 2px; bottom: 20px; z-index: 6;
+            font-size: 11px; font-weight: bold; color: #ff5;
+            background: rgba(0,0,0,0.6); padding: 2px 7px; border-radius: 4px;
+            display: none;
+        }
+        #deckRefreshLabel.show { display: block; }
+
+        #resultOverlay {
+            position: absolute; inset: 0; background: rgba(0,0,0,0.6); /* 画面全体(カードの場も含む)を暗く */
+            display: none; z-index: 50;
+            flex-direction: column; align-items: center; justify-content: center; gap: 28px;
+        }
+        #resultOverlay.show { display: flex; }
+        #resultText {
+            font-size: 44px; font-weight: 900; letter-spacing: 4px; color: #fff;
+            text-shadow: 0 0 14px rgba(255,255,255,0.7); white-space: nowrap;
+        }
+        #resultPerfectText {
+            font-size: 26px; font-weight: 900; letter-spacing: 2px; color: #ffd23c;
+            text-shadow: 0 0 14px rgba(255,210,60,0.8); white-space: nowrap;
+            margin-bottom: -12px; /* resultTextとの間隔をgapより少し詰める */
+        }
+        #continueBtn {
+            background: #a00; border: none; color: #fff;
+            padding: 12px 32px; font-size: 14px; font-weight: bold; letter-spacing: 1px; border-radius: 8px; cursor: pointer;
+        }
+        #backTitleBtn {
+            background: transparent; border: 1px solid rgba(255,255,255,0.55); color: #eee;
+            padding: 9px 24px; font-size: 12px; letter-spacing: 1px; border-radius: 6px; cursor: pointer;
+        }
+        #requiredHandSizeLabel { text-align: center; color: #ffd23c; font-size: 13px; font-weight: 900; letter-spacing: 1px; margin-bottom: 4px; }
+        #slots { display: flex; justify-content: center; gap: 5px; height: 60px; }
+        #slots .slot.slot-locked { opacity: 0.25; } /* このターン出せない枠(requiredHandSizeを超える分)を薄く見せる */
+        .slot { width: 42px; height: 60px; border: 2px solid #fff; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-weight: bold; background:#222; background-size: cover; background-position: center; image-rendering: pixelated; }
+        .slot.empty { border-style: dashed; border-color: #888; opacity: 0.5; }
+        .slot.filled { border-style: solid; border-color: #fff; background-color: #345; }
+        /* 対戦中(このターンで実際にぶつかり合っている)カードを光らせる */
+        .slot.active-card {
+            border-color: #ffe066 !important;
+            animation: activeCardGlow 0.6s ease-in-out infinite alternate;
+        }
+        @keyframes activeCardGlow {
+            from { box-shadow: 0 0 6px 2px rgba(255,224,102,0.6); }
+            to   { box-shadow: 0 0 14px 6px rgba(255,224,102,0.95); }
+        }
+        /* 敗者のカードは暗くする(勝者は黄色いactive-cardハイライトのまま変更しない) */
+        .slot.card-lose {
+            animation: none !important;
+            box-shadow: none !important;
+            filter: brightness(0.32);
+        }
+        /* 3すくみを無視して敗北したカード(空中コンボ継続・しびれ強制被弾): 縦ナナメにヒビ割れて上下にわずかにずれる。
+           ピヨり(頭上のpiyo.PNG)の「割れて消える」演出と近い表現だが、カードは弾け飛んで消えてしまうと
+           何のカードだったか読み取れなくなるため、完全に分離させず、断面がずれて見える程度の小さな変位に留める
+           (2026-09-26変更。以前はヒビの線を重ねて表示するだけで、カード自体は動かなかった)。
+           断面の向き・ずれ方は2026-09-26に二度再調整した。当初は左右の破片を水平方向に開きつつ回転させる
+           (果物を切り開くような)動きだったが、回転の軸が中心にあるため上端は大きく開き下端はあまり動かず
+           「下がつながっているように見える」との指摘を受け、回転・水平移動をやめ、左右の破片を上下逆方向へ
+           平行移動させるだけの「断層のような縦ずれ」に変更した。その際に断面のクリップも上下差4ポイント
+           (52%/48%)というほぼ真っ直ぐな縦線にしていたが、「縦一直線ではなくナナメに切って欲しい」との
+           指摘を受け、上下差20ポイント(60%/40%)の、はっきりナナメと分かる断面に戻した(動き自体=上下の
+           平行移動のみで回転・水平移動をしない点は変更していない)。
+           カード画像(card_P.PNG等)が用意されている場合は、`applyCardVisual`がインラインstyleの
+           `background-image`に加えてCSS変数`--card-img`にも同じ画像を設定しており、下の::before/::after
+           (左右の破片)はそちらを参照して同じ絵柄を複製する。カード画像が無く文字(P/U/G)表示にフォールバック
+           している場合は、代わりに`data-letter`属性(applyCardVisualが同じタイミングで設定)を`content: attr(...)`
+           で複製する(2026-09-26追記。当初は画像front提のみ対応しており、文字フォールバック時は破片側に何も
+           表示されず「無地のカードになる」不具合があったため、両対応にした)。
+           `.slot`本体側の`background-image`と文字色(color)はいずれも`!important`で無効化し、破片側にのみ
+           描画させる(本体の文字をtransparentにするのは、破片と重なって二重表示・幽霊のように見えるのを防ぐため)。
+           `.slot.card-shatter`(状態を表す本体クラス。`markCardOutcome`が`cardOutcomes`配列に保持し、
+           `updateUI`/`drawEnemySlots`の再描画のたびにこの文字列がそのままクラス名として使われる)自体には
+           アニメーションを持たせず、割れた後の最終的な位置(`transform: translateY(±3px)`)を直接指定している。
+           実際に「割れる」アニメーション(`cardShatterLeft`/`cardShatterRight`のkeyframes)は、別クラス
+           `.card-shatter-flash`にのみ持たせており、これは`markCardOutcome`が割れた瞬間(その1回の呼び出し内)
+           にだけ、既存の(作り直していない)DOM要素へ直接`classList.add`する一時的なクラスで、`cardOutcomes`
+           配列には含まれない。こうすることで、既に割れているカードや他のカードの決着のたびに手札全体が
+           再描画(`#slots`/`#enemySlots`がinnerHTMLごと作り直される)されても、新しく作られる要素には
+           `card-shatter`(最終位置に静止)のみが付き`card-shatter-flash`は付かないため、割れるアニメーションが
+           再生されない(2026-09-26追記。以前は`card-shatter`クラス自体にアニメーションを持たせていたため、
+           再描画のたびに新しい要素が作られてアニメーションが最初から再生され、「一度割れたカードがもう一度
+           割れる」「他のカードが割れるたびに前のカードも割れ直す」ように見える不具合があった)。 */
+        .slot.card-shatter {
+            position: relative;
+            animation: none !important;
+            box-shadow: none !important;
+            background-image: none !important;
+            color: transparent !important;
+        }
+        .slot.card-shatter::before,
+        .slot.card-shatter::after {
+            content: attr(data-letter);
+            display: flex; align-items: center; justify-content: center;
+            position: absolute; inset: 0;
+            background-image: var(--card-img, none);
+            background-size: cover;
+            background-position: center;
+            image-rendering: pixelated;
+            color: #fff; /* 文字フォールバック時のみ使う色。本体側のcolor:transparentを上書きする */
+            pointer-events: none;
+        }
+        .slot.card-shatter::before {
+            /* 左側の破片(はっきりナナメと分かる断面で右側と噛み合う) */
+            clip-path: polygon(0 0, 60% 0, 40% 100%, 0 100%);
+            box-shadow: inset -3px 0 0 rgba(0,0,0,0.6);
+            transform: translateY(-3px); /* 上へずれた最終位置(通常時はアニメーション無しでこの位置のまま) */
+        }
+        .slot.card-shatter::after {
+            /* 右側の破片 */
+            clip-path: polygon(60% 0, 100% 0, 100% 100%, 40% 100%);
+            box-shadow: inset 3px 0 0 rgba(0,0,0,0.6);
+            transform: translateY(3px); /* 下へずれた最終位置(左と逆方向。断層のような縦ずれに見せる) */
+        }
+        /* 割れる瞬間のみ付与される一時クラス(詳細は上のコメント参照)。0%から上のtransformの値まで
+           アニメーションさせることで「今まさに割れた」演出にする。 */
+        .slot.card-shatter.card-shatter-flash::before {
+            animation: cardShatterLeft 0.3s ease-out forwards;
+        }
+        .slot.card-shatter.card-shatter-flash::after {
+            animation: cardShatterRight 0.3s ease-out forwards;
+        }
+        @keyframes cardShatterLeft {
+            0%   { transform: translateY(0); }
+            100% { transform: translateY(-3px); } /* 左の破片は上へずれる */
+        }
+        @keyframes cardShatterRight {
+            0%   { transform: translateY(0); }
+            100% { transform: translateY(3px); } /* 右の破片は下へずれる(左と逆方向。断層のような縦ずれに見せる) */
+        }
+        .controls { display: flex; gap: 8px; align-items: stretch; }
+        .fn-group { display:flex; gap:8px; flex:1; }  /* 第26条: 右に機能ボタン */
+        button {
+            border: none; color: #fff; font-weight: bold; font-size: 15px;
+            border-radius: 999px; /* 左右を丸くしてボタンらしく */
+            padding: 13px 0; cursor: pointer;
+            transition: transform 0.08s ease, background-color 0.15s ease, opacity 0.15s ease;
+        }
+        .fn-group button { flex: 1; }
+        button:active:not(:disabled) { transform: scale(0.93); } /* 押した反応 */
+        button:disabled { opacity: 0.35; cursor: default; }
+        .howto-btn {
+            border-radius: 8px; /* HOW TOだけ四角いブロック */
+            background: #333; color: #fff; font-size: 10px; line-height: 1.15; padding: 0;
+            width: 48px; height: 48px;
+        }
+        #howToBtn { flex: 0 0 48px; } /* バトル画面ではcontrols行の一部 */
+        .howto-corner { position: absolute; left: 14px; bottom: 14px; } /* タイトル/デッキ編成では画面左下に固定 */
+        .title-copyright { position: absolute; right: 14px; bottom: 14px; color: #555; font-size: 9px; letter-spacing: 0.5px; line-height: 12px; cursor: pointer; padding: 10px 6px; margin: -10px -6px; /* タップしやすいよう、見た目はそのままで押せる範囲だけ広げる */ }
+        /* バージョン表記: 画面下の中央、©表記と同じ高さ(2026-10-03、ロゴ直下から移動) */
+        .title-version { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); color: #444; font-size: 8px; letter-spacing: 0.5px; line-height: 12px; white-space: nowrap; pointer-events: none; }
+        #clrBtn { flex: 0 0 76px; background: #444; font-size: 13px; } /* 縮小してGO寄りに */
+        .speed-toggle-btn { font-size: 16px; } /* 通常時はhowto-btnの配色(#333背景・白文字)をそのまま使う */
+        .speed-toggle-btn.speed-active { background: #fff; color: #000; }
+        .speed-select-group { display: flex; gap: 6px; }
+        .speed-select-group button { background: #333; color: #fff; min-width: 44px; font-size: 14px; padding: 8px 0; }
+        .speed-select-group button.selected { background: #fff; color: #000; }
+        .bonus-note { color: #888; font-size: 9px; line-height: 1.3; margin: 3px 0 0 0; }
+        #bonusSpeedRow { margin-bottom: 2px; } /* 直後の※注記(bonusSpeedNote)に近づけるため、通常行間(14px)より詰める */
+        .bonus-reset-row { margin-top: auto; padding-top: 16px; border-top: 1px solid #333; }
+        .bonus-reset-row button {
+            width: 100%; padding: 10px 0; border: 1px solid #663; border-radius: 6px;
+            background: #221a00; color: #cc9; font-size: 12px; font-weight: bold; cursor: pointer;
+        }
+        #goBtn { background: #a00; } /* 押せる時は赤のまま */
+        #goBtn:disabled, #clrBtn:disabled { background: #333; }
+
+        /* ------- HOW TOポップアップ(ブラウザ機能ではなく画面内オーバーレイ) ------- */
+        .popup-overlay {
+            position: absolute; inset: 0; z-index: 50;
+            background: rgba(0,0,0,0.75);
+            display: none; align-items: center; justify-content: center;
+            padding: 14px;
+        }
+        .popup-overlay.show { display: flex; }
+        /* LOCAL V.S.のHOW TO: 押したプレイヤーの側の半分だけを覆う(2Pは逆さ向き) */
+        #howToOverlay.vs-half-P { top: 50%; }
+        #howToOverlay.vs-half-E { bottom: 50%; transform: rotate(180deg); }
+        #howToOverlay.vs-full-E { transform: rotate(180deg); } /* バトル中に2Pが開いた時は全画面を逆さに */
+        #howToOverlay.vs-half-P .popup-panel, #howToOverlay.vs-half-E .popup-panel { width: 88%; height: 92%; }
+        .popup-panel {
+            position: relative; width: 80%; height: 80%;
+            background: #161616; border: 2px solid #555; border-radius: 10px;
+            padding: 16px; box-sizing: border-box; overflow: hidden; /* パネル自体はクリップし、中の.howto-scrollだけを縦スクロールさせる */
+            color: #eee;
+            display: flex; flex-direction: column;
+        }
+        /* COSTUME選択画面: 解放済みコスチュームが増えて一覧が長くなっても、下部の※注記が見えなくなることが
+           あった(パネル自体がoverflow:hiddenのため、収まりきらない分がそのまま非表示になっていた)。
+           パネルを縦に大きく(80%→92%)取った上で、一覧部分(#costumeRows)だけを可変・スクロール可能にし、
+           見出し・「戻る」ボタン・下部の注記は常に表示されたまま保つ。 */
+        #costumeOverlay .popup-panel { height: 92%; }
+        #costumeRows { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+        .popup-close {
+            position: absolute; top: 8px; right: 8px; z-index: 1;
+            width: 30px; height: 30px; border-radius: 50%;
+            background: #444; color: #fff; border: none; font-size: 16px; line-height: 1;
+            padding: 0; cursor: pointer;
+        }
+        .howto-content { flex: 1; font-size: 12px; line-height: 1.8; overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
+        .howto-content h2 { margin-top: 0; font-size: 16px; flex: none; }
+        /* HOW TOポップアップの本文だけは縦にスワイプ/ドラッグでスクロールできるようにする(OPTION等の.howto-contentは対象外) */
+        .howto-content.howto-scroll {
+            display: block;
+            overflow-y: auto;
+            overflow-x: hidden;
+            -webkit-overflow-scrolling: touch;
+            overscroll-behavior: contain;
+            touch-action: pan-y;
+        }
+        .howto-content.howto-scroll h2 { margin-bottom: 14px; }
+        .howto-content.howto-scroll p { margin: 0 0 14px; }
+        .howto-content.howto-scroll b { color: #fff; }
+        .howto-img {
+            display: block; width: 30%; max-width: 78px; /* 2026-10-01、70%→55%→30%に縮小。左右autoで中央揃え */
+            margin: 4px auto 16px; border-radius: 6px;
+        }
+        .howto-footer { flex: none; display: flex; gap: 10px; padding-top: 10px; }
+        #soundTestBody { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+        .sound-test-rows { flex: 1; min-height: 0; overflow: hidden; }
+        /* ------- SOUND TEST ------- */
+        .sound-test-category-row { display: flex; gap: 16px; justify-content: center; margin-top: 30px; }
+        .sound-test-category-row button {
+            width: 120px; height: 60px; font-size: 16px; font-weight: bold;
+            background: #333; color: #fff; border: 1px solid #666; border-radius: 8px; cursor: pointer;
+        }
+        .sound-test-play-btn {
+            width: 32px; height: 32px; border-radius: 50%; flex: none;
+            background: #a00; color: #fff; border: none; font-size: 13px;
+            display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0;
+        }
+        .sound-test-pager {
+            display: flex; align-items: center; justify-content: center; gap: 16px;
+            margin-top: 8px; font-size: 12px; color: #ccc;
+        }
+        .sound-test-pager button {
+            width: 30px; height: 30px; border-radius: 50%; background: #333; color: #fff;
+            border: 1px solid #666; cursor: pointer; font-size: 13px; padding: 0;
+        }
+        .sound-test-pager button:disabled { opacity: 0.3; cursor: default; }
+        .costume-from-bonus-note { color: #888; font-size: 9px; line-height: 1.3; margin: 0 0 0 0; }
+        .howto-footer button {
+            flex: 1; border: none; border-radius: 6px; padding: 11px 0;
+            font-size: 12px; font-weight: bold; letter-spacing: 0.5px; cursor: pointer;
+        }
+        #optionRetryBtn, #optionReturnBtn { background: #333; color: #fff; }
+        /* ONLINE V.S.の利用規約・プライバシー(2026-10-12)。本文は.howto-scrollでスクロールさせる */
+        #onTermsDisagreeBtn, #onTermsCloseBtn { background: #333; color: #fff; }
+        #onTermsAgreeBtn { background: #a00; color: #fff; }
+        #onTermsBody { font-size: 11px; line-height: 1.7; }
+        #onTermsBody h2 { font-size: 13px; line-height: 1.4; padding-right: 34px; }
+
+        /* ------- OPTION画面 ------- */
+        .option-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+        .option-label { font-size: 13px; color: #eee; }
+        .option-row button {
+            background: #444; color: #fff; border: none; border-radius: 6px;
+            padding: 8px 18px; font-size: 12px; font-weight: bold; cursor: pointer;
+        }
+        #resetProgressBtn { background: #a00; }
+        .option-radio-group { display: flex; gap: 12px; }
+        .option-radio { display: flex; align-items: center; gap: 4px; font-size: 12px; color: #eee; cursor: pointer; }
+        .option-radio input { accent-color: #a00; }
+        /* 音量スライダーの目盛り: つまみの左右パディング分(スライダーの実トラック幅)に合わせて配置する */
+        .volume-control { position: relative; width: 140px; }
+        .volume-control input[type="range"] { width: 100%; display: block; margin: 0; accent-color: #a00; }
+        .volume-ticks {
+            position: absolute; left: 8px; right: 8px; top: 50%; transform: translateY(-1px);
+            height: 0; pointer-events: none;
+        }
+        .volume-ticks .tick {
+            position: absolute; top: 0; width: 1px; height: 5px; background: #555;
+            transform: translate(-50%, 0);
+        }
+        .volume-ticks .tick-long { height: 10px; background: #888; }
+        .confirm-panel {
+            display: none; position: absolute; inset: 0; background: rgba(10,10,10,0.96);
+            flex-direction: column; align-items: center; justify-content: center; gap: 20px;
+            border-radius: 8px; padding: 20px; text-align: center;
+        }
+        .confirm-panel.show { display: flex; }
+        .confirm-text { font-size: 14px; color: #fff; line-height: 1.6; margin: 0; }
+        .confirm-btns { display: flex; gap: 12px; }
+        .confirm-btns button { padding: 10px 22px; border: none; border-radius: 6px; font-size: 12px; font-weight: bold; cursor: pointer; background: #444; color: #eee; }
+        .confirm-btns .confirm-ok { background: #a00; color: #fff; } /* 隠しアイテムを1つでも取得したら表示する */
+        .gift-code-input {
+            width: 190px; max-width: 80%; padding: 10px 8px; font-size: 18px; font-weight: 900; letter-spacing: 3px;
+            text-align: center; text-transform: uppercase; border: 2px solid #666; border-radius: 6px;
+            background: #111; color: #fff; box-sizing: border-box;
+        }
+        .gift-code-input:focus { outline: none; border-color: #a00; }
+        .gift-code-error { color: #ff5555 !important; font-size: 12px !important; margin-top: -8px !important; }
+        /* COSTUME選択画面の各行に添えるキャラの待機画像(player.PNG/player2.PNGを交互に呼吸させる) */
+        .costume-label-group { display: inline-flex; align-items: center; gap: 8px; }
+        .costume-thumb { width: 32px; height: 32px; object-fit: contain; image-rendering: pixelated; background: #000; border-radius: 4px; flex-shrink: 0; }
+        /* サブストーリーバトルの確認ポップアップは、他のオーバーレイ(BONUS CONTENTS等)の表示状態に関わらず
+           常に最前面に表示できるよう、position:fixedの独立要素にする(.confirm-panelのposition:absoluteを上書き) */
+        .confirm-panel-standalone { position: fixed; z-index: 10000; }
+
+        /* ------- エンドロール(5人目撃破後のみ) ------- */
+        #sceneCredits { background: #000; overflow: hidden; }
+        #creditsScroll {
+            position: absolute; left: 0; right: 0; top: 100%;
+            color: #fff; text-align: center; padding: 0 20px;
+        }
+        #creditsScroll.roll {
+            transition: top 14s linear; /* 実際の長さはplayCreditsが曲の残り時間から計算してstyleで上書きする */
+            top: -150%;
+        }
+        .credits-line { margin: 6px 0; font-size: 14px; letter-spacing: 1px; }
+        .credits-title { font-size: 16px; font-weight: 900; letter-spacing: 2px; margin-top: 40px; color: #ffe066; }
+
+        /* ------- FIN画面(5人目撃破後、エンドロールの後に表示) ------- */
+        #sceneFin { background: #000; justify-content: center; align-items: center; flex-direction: column; }
+        /* 2026-12-12: FIN.の下の公式サイトボタン。フェードイン後に表示する */
+        #finSiteBtn { margin-top: 48px; background: transparent; color: #ffe066; border: 1px solid #ffe066; padding: 10px 22px; font-size: 13px; letter-spacing: 2px; border-radius: 4px; font-family: inherit; cursor: pointer; opacity: 0; pointer-events: none; transition: opacity 0.8s ease-in; }
+        #finSiteBtn.show { opacity: 1; pointer-events: auto; }
+        #finText { color: #fff; font-size: 48px; font-weight: 900; letter-spacing: 6px; }
+        #sceneSubStoryEnd { background: #000; justify-content: center; align-items: center; }
+        #subStoryEndText { color: #fff; font-size: 26px; font-weight: 900; letter-spacing: 4px; text-align: center; line-height: 1.8; }
+        #subStoryEndCharName { color: #ffd23c; } /* キャラ名だけ金色にして目立たせる */
+    
+
+
+        /* ============================================================
+           ローカル対戦(VERSUS)
+           body.versus-layoutの間だけ、appRootを画面の高さいっぱいに広げ、上下分割のレイアウトにする。
+           物理的な並び(上→下): 2Pの手札/ボタン → 2Pのcanvas → 共通のHPゲージ → 1Pのcanvas → 1Pの手札/ボタン。
+           上半分(#vsTop)は要素ごと180°回転させるため、2Pから見ると下半分(1P)と全く同じ見た目になる。
+           ============================================================ */
+        #vsTop, .vs-name-rot, #vsTurn2, .vs-gate, .vs-result, .vs-howto-btn { display: none; }
+        .vs-turn-col { display: contents; } /* 通常時はレイアウトに影響させない(中の#turnDisplayがそのまま並ぶ) */
+
+        body.versus-layout {
+            --vs-ui-h: 150px;  /* 片側の手札・ボタン部分の高さ(セーフエリアを除く) */
+            --vs-hdr-h: 56px;  /* 中央のHPゲージ部分の高さ */
+            /* canvasの幅: 画面の高さから、両側のUI・中央ゲージ・セーフエリアを引いた残りを2つのcanvasで分け合う */
+            --vs-cw: min(100vw, 520px, calc((100vh - 2 * var(--vs-ui-h) - var(--vs-hdr-h) - var(--safe-top) - env(safe-area-inset-bottom, 0px)) * 960 / 1120));
+            --vs-cw: min(100dvw, 520px, calc((100dvh - 2 * var(--vs-ui-h) - var(--vs-hdr-h) - var(--safe-top) - env(safe-area-inset-bottom, 0px)) * 960 / 1120));
+        }
+        body.versus-layout #appRoot {
+            width: min(100vw, 520px); height: 100vh;
+            width: min(100dvw, 520px); height: 100dvh;
+        }
+        body.versus-layout #sceneBattle.active { justify-content: center; background: #000; }
+
+        /* 上半分(2P) */
+        body.versus-layout #vsTop {
+            display: flex; flex-direction: column; flex: none;
+            transform: rotate(180deg);
+        }
+        .vs-game-area {
+            width: var(--vs-cw); margin: 0 auto;
+            aspect-ratio: 960 / 560; flex: none; position: relative; overflow: hidden; background: #000;
+        }
+        body.versus-layout #gameArea { width: var(--vs-cw); margin: 0 auto; }
+
+        /* 中央の共通HPゲージ: 1PのHPが左、2PのHPが右の点対称配置。名前は1P向き(下)と2P向き(上、逆さ)の両方を出す */
+        body.versus-layout #gameHeader {
+            height: var(--vs-hdr-h); padding: 3px 10px;
+            border-top: 2px solid #555; border-bottom: 2px solid #555;
+        }
+        body.versus-layout .hp-col { gap: 2px; }
+        body.versus-layout .hp-wrap { height: 16px; }
+        body.versus-layout .char-name { font-size: 10px; }
+        body.versus-layout #playerName { color: #ff8a8a; }
+        body.versus-layout #enemyName { color: #8cc6ff; }
+        body.versus-layout .vs-name-rot {
+            display: block; transform: rotate(180deg);
+            font-size: 10px; font-weight: bold; letter-spacing: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        /* 逆さにした名前は、2Pから見て「HPバーの下」に来るよう、揃え位置も左右逆にする */
+        body.versus-layout #vsNameRotP { text-align: left; color: #ff8a8a; }
+        body.versus-layout #vsNameRotE { text-align: right; color: #8cc6ff; }
+        body.versus-layout .vs-turn-col { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+        body.versus-layout #turnDisplay, body.versus-layout #vsTurn2 { font-size: 11px; font-weight: 900; line-height: 1.05; text-align: center; }
+        body.versus-layout #vsTurn2 { display: block; transform: rotate(180deg); }
+        body.versus-layout #turnStageLabel { display: none; }
+
+        /* 手札・ボタン部分(1Pは既存の#ui、2Pは.vs-ui。どちらも同じ並びにする) */
+        body.versus-layout #ui, .vs-ui {
+            display: grid;
+            grid-template-columns: 34px 1fr 84px; /* 左端の列はHOW TOボタン用(2026-10-01) */
+            grid-template-rows: 14px 50px 1fr;
+            grid-template-areas: "howto label ctrls" "howto slots ctrls" "howto hand ctrls";
+            gap: 4px 8px;
+            padding: 6px 10px;
+            position: relative;
+            flex: none;
+            min-height: var(--vs-ui-h);
+        }
+        body.versus-layout #ui {
+            padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+            /* LOCAL V.S.の1P側は、キャラ選択と同じ赤の10段階帯(2Pは下の.vs-uiで青。2026-10-02) */
+            background: linear-gradient(to bottom,
+                #000000 0%, #000000 10%, #070202 10%, #070202 20%,
+                #0e0404 20%, #0e0404 30%, #150505 30%, #150505 40%,
+                #1c0707 40%, #1c0707 50%, #230909 50%, #230909 60%,
+                #2a0b0b 60%, #2a0b0b 70%, #310c0c 70%, #310c0c 80%,
+                #380e0e 80%, #380e0e 90%, #3f1010 90%, #3f1010 100%
+            );
+        }
+        .vs-ui {
+            /* 2P側は回転しているため、物理的な画面上端(時計・ノッチ側)の余白は、要素の「下」側の余白になる */
+            padding-bottom: calc(6px + var(--safe-top));
+            background: linear-gradient(to bottom,
+                #000000 0%, #000000 10%, #030712 10%, #030712 20%, #040b1a 20%, #040b1a 30%,
+                #061022 30%, #061022 40%, #07142a 40%, #07142a 50%, #091932 50%, #091932 60%,
+                #0a1d3a 60%, #0a1d3a 70%, #0c2242 70%, #0c2242 80%, #0d264a 80%, #0d264a 90%, #0f2b52 90%, #0f2b52 100%
+            ); /* 1P(黒→深緑)と同じ10段階帯を、2Pは黒→深い青で表現して区別する */
+        }
+        body.versus-layout #requiredHandSizeLabel, .vs-required-label {
+            grid-area: label; margin: 0; font-size: 11px; line-height: 14px;
+            text-align: center; color: #ffd23c; font-weight: 900; letter-spacing: 1px; white-space: nowrap;
+        }
+        body.versus-layout #slots, .vs-slots { grid-area: slots; display: flex; justify-content: center; gap: 5px; height: 50px; }
+        body.versus-layout #slots .slot, .vs-slots .slot { width: 35px; height: 50px; }
+        .vs-slots .slot.slot-locked { opacity: 0.25; }
+        body.versus-layout #handWrap, .vs-hand-wrap { grid-area: hand; position: relative; height: auto; min-height: 76px; }
+        .vs-hand-row { position: relative; width: 100%; height: 100%; }
+        .vs-deck-info {
+            position: absolute; right: -4px; bottom: -2px; z-index: 5;
+            font-size: 10px; color: #ccc; background: rgba(0,0,0,0.45); padding: 2px 6px; border-radius: 4px;
+            transition: opacity 0.1s linear;
+        }
+        body.versus-layout #deckInfo { right: -4px; font-size: 10px; padding: 2px 6px; }
+        .vs-deck-refresh {
+            position: absolute; right: -4px; bottom: 20px; z-index: 6;
+            font-size: 11px; font-weight: bold; color: #ff5; background: rgba(0,0,0,0.6); padding: 2px 7px; border-radius: 4px;
+            display: none;
+        }
+        .vs-deck-refresh.show { display: block; }
+
+        /* ボタン列(右側): 1PはOPTION・CANCEL・GO!、2PはCANCEL・GO!。HOW TO・SPEEDは対戦中は出さない */
+        body.versus-layout .controls, .vs-controls {
+            grid-area: ctrls; display: flex; flex-direction: column; gap: 6px; justify-content: flex-end;
+        }
+        body.versus-layout #howToBtn, body.versus-layout #speedToggleBtn { display: none; }
+        /* 各プレイヤーの左下のHOW TO。自分がカードを選んでいる間だけ表示する(vsUpdateHowToBtns) */
+        body.versus-layout .vs-howto-btn {
+            display: block; grid-area: howto; align-self: end; visibility: hidden;
+            width: 34px; height: 34px; font-size: 8px; border-radius: 6px;
+        }
+        body.versus-layout #optionBattleBtn { width: 100%; height: 26px; flex: none; font-size: 10px; line-height: 1; }
+        body.versus-layout .fn-group { flex-direction: column; gap: 6px; flex: 1; }
+        body.versus-layout #clrBtn, .vs-controls #vsClrBtn2 { flex: 0 0 36px; padding: 0; font-size: 12px; background: #444; }
+        body.versus-layout #goBtn, .vs-controls #vsGoBtn2 { flex: 1 1 auto; padding: 0; font-size: 17px; }
+        .vs-controls #vsGoBtn2 { background: #0a50a0; } /* 2PのGO!は青系 */
+        .vs-controls button:disabled { background: #333 !important; }
+
+        /* 相手のカード(canvas上部の小さな伏せ札)。1Pの#enemySlotsと同じ見た目 */
+        .vs-enemy-slots { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); display: flex; gap: 4px; z-index: 3; }
+        .vs-enemy-slots .slot { width: 18px; height: 26px; font-size: 10px; }
+
+        /* 裏向きのカード(場のスロット用。手札の.card.card-backと同じ縞模様) */
+        .slot.card-back {
+            background-image: repeating-linear-gradient(45deg, #234 0, #234 6px, #2a3f5f 6px, #2a3f5f 12px);
+            border-style: solid; border-color: #6a8; opacity: 1;
+        }
+        .card.card-back { cursor: default; }
+
+        /* BATTLE START(2P側)。1Pの#battleStartTextと同じ演出をクラスの付け外しで同時に行う */
+        .vs-battle-start {
+            position: absolute; top: 50%; left: -80%;
+            transform: translate(-50%, -50%) scale(1); opacity: 0;
+            display: flex; flex-direction: column; align-items: center;
+            white-space: nowrap; z-index: 20; pointer-events: none;
+        }
+        .vs-battle-stage, .vs-battle-start-label {
+            font-size: 40px; font-weight: 900; letter-spacing: 2px; color: #fff; line-height: 1.05;
+            text-shadow: 0 0 14px rgba(255,255,255,0.8);
+        }
+        .vs-battle-stage:empty { display: none; }
+        .vs-battle-start.enter { transition: left 0.65s ease-out, opacity 0.65s ease-out; left: 50%; opacity: 1; }
+        .vs-battle-start.exit { transition: transform 0.55s ease-in, opacity 0.55s ease-in; transform: translate(-50%, -50%) scale(2.4); opacity: 0; }
+        body.versus-layout #battleStageLabel, body.versus-layout #battleStartLabel,
+        body.versus-layout .vs-battle-stage, body.versus-layout .vs-battle-start-label { font-size: 30px; }
+
+        /* ゲート: 各自の手札・ボタン部分を覆い、交代の案内とREADYボタンを出す(相手の番の間は目隠しになる) */
+        body.versus-layout .vs-gate.show {
+            display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+            position: absolute; inset: 0; z-index: 30;
+            background: rgba(0,0,0,0.9);
+        }
+        .vs-gate.waiting { background: rgba(0,0,0,0.96) !important; }
+        .vs-gate-title { font-size: 16px; font-weight: 900; letter-spacing: 3px; }
+        .vs-gate-P .vs-gate-title { color: #ff8a8a; }
+        .vs-gate-E .vs-gate-title { color: #8cc6ff; }
+        .vs-gate.waiting .vs-gate-title { color: #999; font-size: 13px; }
+        .vs-gate-sub { font-size: 11px; font-weight: 700; letter-spacing: 1.5px; color: #ffd23c; }
+        .vs-gate.waiting .vs-gate-sub { color: #666; }
+        .vs-ready-btn {
+            background: #a00; min-width: 150px; padding: 11px 24px; font-size: 15px; letter-spacing: 3px;
+        }
+        .vs-gate-E .vs-ready-btn, .vs-sel-half-e .vs-ready-btn { background: #0a50a0; }
+        .vs-sub-btn {
+            background: transparent; border: 1px solid rgba(255,255,255,0.55); color: #eee;
+            padding: 8px 14px; font-size: 11px; letter-spacing: 1px; border-radius: 6px;
+        }
+        .vs-result-btns { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; padding: 0 8px; }
+
+        /* 決着: 各自のcanvasの上にYOU WIN/YOU LOSE(同時K.O.はDRAW)と通算勝利数を出す */
+        .vs-result.show {
+            display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+            position: absolute; inset: 0; z-index: 25; background: rgba(0,0,0,0.5); pointer-events: none;
+        }
+        .vs-result-text { font-size: 38px; font-weight: 900; letter-spacing: 3px; white-space: nowrap; }
+        .vs-result.win .vs-result-text { color: #fff; text-shadow: 0 0 14px rgba(255,210,60,0.9); animation: vsResultIn 0.35s ease-out; }
+        .vs-result.lose .vs-result-text { color: #888; text-shadow: none; }
+        .vs-result.draw .vs-result-text { color: #ddd; }
+        .vs-result-score { font-size: 12px; font-weight: 700; color: #ccc; letter-spacing: 2px; }
+        @keyframes vsResultIn { from { transform: scale(1.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+        /* ------- キャラ選択画面 ------- */
+        #sceneVersusSelect.active { display: flex; flex-direction: column; background: #000; }
+        .vs-sel-half {
+            flex: 1 1 0; min-height: 0;
+            display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+            padding: 12px 14px;
+            padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+            /* 1Pは黒→赤、2Pは黒→青の10段階の帯(デッキ編成と同じ段階的なグラデーション、2026-10-02) */
+            background: linear-gradient(to top,
+                #3a0c0c 0%, #3a0c0c 10%, #340b0b 10%, #340b0b 20%,
+                #2d0909 20%, #2d0909 30%, #270808 30%, #270808 40%,
+                #200707 40%, #200707 50%, #1a0505 50%, #1a0505 60%,
+                #130404 60%, #130404 70%, #0d0303 70%, #0d0303 80%,
+                #060101 80%, #060101 90%, #000000 90%, #000000 100%
+            );
+            transition: filter 0.2s;
+        }
+        .vs-sel-half { position: relative; }
+        .vs-sel-howto { position: absolute; left: 14px; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
+        .vs-sel-half-e .vs-sel-howto { bottom: calc(14px + var(--safe-top)); }
+        .vs-sel-half-e {
+            transform: rotate(180deg);
+            padding-bottom: calc(12px + var(--safe-top));
+            background: linear-gradient(to top,
+                #0f2b52 0%, #0f2b52 10%, #0d2649 10%, #0d2649 20%,
+                #0c2140 20%, #0c2140 30%, #0a1d37 30%, #0a1d37 40%,
+                #08182e 40%, #08182e 50%, #071324 50%, #071324 60%,
+                #050e1b 60%, #050e1b 70%, #030a12 70%, #030a12 80%,
+                #020509 80%, #020509 90%, #000000 90%, #000000 100%
+            );
+        }
+        .vs-sel-head { display: flex; align-items: baseline; gap: 10px; }
+        .vs-sel-badge { font-size: 13px; font-weight: 900; padding: 2px 8px; border-radius: 4px; background: #c22; letter-spacing: 1px; }
+        .vs-sel-half-e .vs-sel-badge { background: #1d6fd1; }
+        .vs-sel-name { font-size: 22px; font-weight: 900; letter-spacing: 3px; }
+        .vs-sel-deck { font-size: 10px; color: #aaa; letter-spacing: 1px; margin-top: -6px; }
+        .vs-sel-grid { display: grid; grid-template-columns: repeat(4, 64px); gap: 7px; } /* 2026-09-30: MIFUNEと？(ランダム)の列を追加して4列に */
+        .vs-sel-tile {
+            display: flex; flex-direction: column; align-items: center; gap: 2px;
+            padding: 4px 0 3px; border: 2px solid #333; border-radius: 6px; background: #111; cursor: pointer;
+        }
+        .vs-sel-thumb { width: 48px; height: 48px; image-rendering: pixelated; }
+        .vs-sel-tile-name { font-size: 10px; font-weight: bold; letter-spacing: 1px; color: #ccc; }
+        .vs-sel-tile.selected { border-color: #ff5a5a; background: #2a0d0d; box-shadow: 0 0 10px rgba(255,90,90,0.6); }
+        .vs-sel-half-e .vs-sel-tile.selected { border-color: #4fa8ff; background: #0b1d33; box-shadow: 0 0 10px rgba(79,168,255,0.6); }
+        .vs-sel-tile.selected .vs-sel-tile-name { color: #fff; }
+        .vs-sel-tile.locked { cursor: default; opacity: 0.55; }
+        .vs-sel-tile.locked .vs-sel-thumb { filter: brightness(0); }
+        .vs-sel-half.ready .vs-sel-grid { opacity: 0.45; }
+        .vs-ready-btn.is-ready { background: #333 !important; }
+        .vs-sel-center {
+            position: relative; flex: none; height: 40px;
+            display: flex; align-items: center; justify-content: center; gap: 18px;
+            border-top: 2px solid #444; border-bottom: 2px solid #444; background: #111;
+        }
+        .vs-sel-vs { font-size: 20px; font-weight: 900; font-style: italic; letter-spacing: 2px; color: #ffd23c; }
+        .vs-sel-back {
+            position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
+            width: 28px; height: 28px; padding: 0; border-radius: 50%; background: #333; font-size: 13px;
+        }
+        .vs-sel-back:active { transform: translateY(-50%) scale(0.9) !important; }
+        #vsSelFight {
+            position: absolute; inset: 0; z-index: 40; display: none;
+            align-items: center; justify-content: center;
+            font-size: 54px; font-weight: 900; font-style: italic; letter-spacing: 4px; color: #fff;
+            text-shadow: 0 0 18px rgba(255,210,60,0.9); background: rgba(0,0,0,0.55);
+        }
+        #vsSelFight.show { display: flex; animation: vsResultIn 0.3s ease-out; }
+
+
+/* ------- 100 BATTLE RUSH(2026-09-28追加) ------- */
+/* TURN表示の位置に出す撃破数/経過タイム */
+.rush-hud-label { font-size: 9px; font-weight: 700; color: #bbb; letter-spacing: 1px; }
+.rush-hud-time { font-size: 10px; font-weight: 700; color: #ffd23c; letter-spacing: 0.5px; font-variant-numeric: tabular-nums; }
+/* RESULT: 本文は上から詰めて配置し、ボタンは常に最下部。縦に収まらない端末でも本文側だけが縮む/スクロールする */
+#rushResultOverlay {
+    position: absolute; inset: 0; background: rgba(0,0,0,0.9); z-index: 50;
+    display: none; flex-direction: column; align-items: stretch;
+    padding: calc(var(--safe-top, 0px) + 18px) 20px calc(env(safe-area-inset-bottom, 0px) + 18px);
+    box-sizing: border-box;
+}
+#rushResultOverlay.show { display: flex; }
+.rush-result-body {
+    flex: 1 1 auto; min-height: 0; overflow-y: auto;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+}
+#rushResultClear {
+    font-size: 34px; font-weight: 900; letter-spacing: 3px; color: #ffd23c;
+    text-shadow: 0 0 14px rgba(255,210,60,0.8); white-space: nowrap;
+}
+.rush-result-title {
+    font-size: 26px; font-weight: 900; letter-spacing: 5px; color: #fff;
+    text-shadow: 0 0 12px rgba(255,255,255,0.6); margin-bottom: 4px;
+}
+.rush-result-row {
+    width: 100%; max-width: 300px; display: flex; flex-direction: column; align-items: center;
+    padding: 8px 0; border-top: 1px solid rgba(255,255,255,0.18);
+}
+.rush-result-label { font-size: 11px; font-weight: 700; color: #aaa; letter-spacing: 2px; }
+.rush-result-value {
+    font-size: 28px; font-weight: 900; color: #fff; letter-spacing: 1px; line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+}
+.rush-result-sub { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10px; color: #888; letter-spacing: 1px; }
+.rush-new { display: none; font-size: 11px; color: #ff5a3c; font-weight: 900; animation: rushNewBlink 0.8s steps(1, end) infinite; }
+@keyframes rushNewBlink { 50% { opacity: 0.25; } }
+.rush-new.show { display: block; }
+.rush-result-btns { flex: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 14px; padding-top: 12px; }
+#rushShareBtn {
+    flex-basis: 100%; max-width: 230px; margin: 0 auto;
+    background: #000; border: 1px solid #fff; color: #fff;
+    padding: 10px 20px; font-size: 12px; font-weight: bold; letter-spacing: 1px; border-radius: 8px; cursor: pointer;
+}
+#rushResultRank { color: #ffd23c; font-size: 16px; text-shadow: 0 0 10px rgba(255,210,60,0.6); }
+#rushRetryBtn {
+    background: #a00; border: none; color: #fff;
+    padding: 12px 30px; font-size: 14px; font-weight: bold; letter-spacing: 1px; border-radius: 8px; cursor: pointer;
+}
+#rushTitleBtn {
+    background: transparent; border: 1px solid rgba(255,255,255,0.55); color: #eee;
+    padding: 11px 26px; font-size: 13px; letter-spacing: 1px; border-radius: 8px; cursor: pointer;
+}
+
+/* 解放トーストの「TAP TO CLOSE」(2026-09-28追加。トーストはタップしないと消えない) */
+.unlock-toast-tap {
+    display: block; margin-top: 6px; font-size: 9px; letter-spacing: 2px; color: #888;
+    animation: unlockToastTapBlink 1.2s ease-in-out infinite;
+}
+@keyframes unlockToastTapBlink { 50% { opacity: 0.35; } }
+
+/* COSTUME: クリア前に選べない行だけ、名前の下に理由を添える(2026-09-28) */
+.costume-name-stack { display: inline-flex; flex-direction: column; line-height: 1.25; }
+.costume-locked-caption { font-size: 9px; color: #888; letter-spacing: 0.5px; }
+
+/* RECORDS(2026-09-28追加) */
+#recordsOverlay .popup-panel { height: 92%; }
+#recordsBody { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-right: 2px; }
+.records-rate { display: flex; align-items: baseline; justify-content: center; gap: 10px; margin: 2px 0 6px; }
+.records-rate-num { font-size: 24px; font-weight: 900; color: #fff; letter-spacing: 1px; font-variant-numeric: tabular-nums; }
+.records-rate-pct { font-size: 13px; font-weight: 700; color: #ffd23c; }
+.records-section { margin-top: 8px; }
+.records-section-title {
+    display: flex; align-items: center; gap: 6px; width: 100%;
+    padding: 7px 4px; border: none; border-radius: 0; border-bottom: 1px solid #444; background: none; box-shadow: none;
+    font-family: inherit; font-size: 11px; font-weight: 900; letter-spacing: 2px; color: #aaa;
+    text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.records-section-title:active { background: rgba(255,255,255,0.06); }
+.records-section-arrow { width: 12px; font-size: 9px; color: #ffd23c; letter-spacing: 0; }
+.records-section-name { flex: 1 1 auto; }
+.records-section-sub { font-size: 11px; font-weight: 700; color: #fff; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.records-section-body { display: none; padding: 2px 2px 4px; }
+.records-section.open .records-section-body { display: block; }
+.records-stat { display: flex; justify-content: space-between; font-size: 12px; line-height: 1.9; }
+.records-stat span:last-child { font-weight: 700; color: #fff; font-variant-numeric: tabular-nums; }
+.records-note { font-size: 10px; line-height: 1.6; color: #999; margin-top: 4px; } /* ONLINE V.S.の数え方の注意(2026-10-03) */
+.records-item { display: flex; flex-direction: column; padding: 5px 0; border-bottom: 1px solid #262626; line-height: 1.35; }
+.records-item-name { font-size: 12px; font-weight: 700; color: #777; }
+.records-item.got .records-item-name { color: #ffd23c; }
+.records-item-how { font-size: 10px; color: #888; padding-left: 16px; }
+
+/* プロローグ2画面目の登場時、白フラッシュと同時に画面を一時的に揺らす(2026-09-29) */
+.cine-shake { animation: cineShakeHeavy 0.55s linear; }
+@keyframes cineShakeHeavy {
+    0%, 100% { translate: 0 0; }
+    10% { translate: -9px 5px; }  20% { translate: 8px -6px; }
+    30% { translate: -7px -4px; } 40% { translate: 6px 6px; }
+    50% { translate: -5px 3px; }  60% { translate: 4px -4px; }
+    70% { translate: -3px 2px; }  80% { translate: 2px -2px; }
+    90% { translate: -1px 1px; }
+}
+
+/* ストーリー: 周りが暗く中心だけ明るいスポットライト(2026-09-30、ストーリー2の教会) */
+.cine-spotlight {
+    position: absolute; inset: 0; pointer-events: none; z-index: 1;
+    background: radial-gradient(ellipse 38% 55% at 50% 50%, rgba(0,0,0,0) 0%, rgba(0,0,0,0.25) 45%, rgba(0,0,0,0.88) 100%);
+    opacity: 0;
+}
+
+/* HOW TO内のカードアイコン(2026-09-30) */
+.howto-card-icon {
+    height: 1.7em; width: auto; vertical-align: -0.55em; margin: 0 2px;
+    image-rendering: pixelated; border-radius: 2px;
+}
+
+/* LOCAL V.S.キャラ選択: MIFUNE未入手時の空欄、？(ランダム) (2026-09-30) */
+.vs-sel-empty { border: none; background: none; }
+.vs-sel-random { justify-content: center; }
+.vs-sel-random-mark {
+    width: 48px; height: 48px; display: flex; align-items: center; justify-content: center;
+    font-size: 30px; font-weight: 900; color: #ffd23c; text-shadow: 0 0 8px rgba(255,210,60,0.6);
+}
+.vs-sel-random.rolling .vs-sel-random-mark { animation: vsRandomSpin 0.35s linear infinite; }
+@keyframes vsRandomSpin { 50% { opacity: 0.35; transform: scale(0.85); } }
+.vs-sel-tile.decided { animation: vsDecided 0.5s ease-out; }
+@keyframes vsDecided { 0% { filter: brightness(2.6); transform: scale(1.12); } 100% { filter: brightness(1); transform: scale(1); } }
+
+/* ノーダメージ勝利(2026-09-30) */
+#resultNoDamageText {
+    font-size: 34px; font-weight: 900; letter-spacing: 4px; color: #fff;
+    text-shadow: 0 0 10px #ffd23c, 0 0 22px rgba(255,120,40,0.9); white-space: nowrap;
+    margin-bottom: -14px; animation: resultNoDamagePulse 1s ease-in-out infinite;
+}
+@keyframes resultNoDamagePulse { 50% { transform: scale(1.06); filter: brightness(1.3); } }
+
+/* HOW TO: ※注記(2026-10-01) */
+.howto-note { font-size: 11px; color: #aaa; }
+.howto-list { font-size: 11px; } /* 2026-10-04: ・で始まる説明は※の注記と同じ文字サイズ(色は本文のまま) */
+.howto-tech { margin: 0 0 12px; }
+
+/* チュートリアル(2026-10-01) */
+/* 後ろのゲーム画面が見えるよう、背景の暗さを弱め、パネル自体も少し透かす(2026-10-01) */
+#tutorialOverlay { z-index: 60; background: rgba(0,0,0,0.3); }
+.tutorial-panel { height: auto; max-height: 86%; background: rgba(22,22,22,0.82); }
+/* バトル中は手札とGO!ボタンが見えるよう、パネルを上寄せにする */
+#tutorialOverlay.tutorial-top { align-items: flex-start; padding-top: calc(var(--safe-top) + 10px); } /* 2026-10-02: EXTRA BATTLEの「PLAY ○ CARDS」も見えるよう、さらに上へ */
+.tutorial-body { font-size: 13px; line-height: 1.7; overflow-y: auto; min-height: 0; flex: 1 1 auto; }
+.tutorial-footer { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; }
+#tutorialPageNum { font-size: 11px; color: #888; }
+.tutorial-next-btn { min-width: 110px; padding: 10px 18px; font-size: 14px; font-weight: 900; letter-spacing: 2px; background: #a00; border-radius: 8px; }
+
+/* 場の空き枠(点線)は、カードを出せる間だけ表示する(2026-10-01、syncSlotsWaiting)。現れる時はふわっと */
+#slots .slot.empty { transition: opacity 0.2s ease-out; }
+#slots.slots-waiting .slot.empty { opacity: 0; transition: none; }
+
+/* TECHNIQUESの一番上のワザ発動条件の説明(2026-10-02) */
+.tech-rule-note { font-size: 11px; line-height: 1.6; color: #ffd23c; background: rgba(255,210,60,0.08); border-radius: 6px; padding: 6px 8px; margin: 4px 0 6px; }
+
+/* APNGの一枚絵(章タイトル・SUB STORY END、2026-10-02) */
+.apng-card-img { display: block; max-width: 92%; max-height: 70%; object-fit: contain; }
+#titleCardOverlay {
+    position: absolute; inset: 0; z-index: 45; background: #000;
+    display: none; flex-direction: column; align-items: center; justify-content: center; opacity: 0;
+}
+#titleCardOverlay.show { display: flex; }
+/* 章タイトル・SUB STORYタイトルのAPNG(1280×720、文字は中央付近だけ)は、画面幅より大きく出して左右の透明な余白を
+   画面の外へ逃がし、文字を大きく見せる(2026-10-02)。文字が画像の幅の約70%より外まで広がっていると切れるので注意 */
+#titleCardOverlay { overflow: hidden; }
+#titleCardImg.apng-card-img { max-width: none; max-height: none; width: 140%; flex: none; }
+#titleCardText { text-align: center; color: #fff; }
+.title-card-sub { font-size: 14px; font-weight: 900; letter-spacing: 6px; color: #ffd23c; margin-bottom: 10px; }
+.title-card-main { font-size: 26px; font-weight: 900; letter-spacing: 4px; }
+#sceneSubStoryEnd .apng-card-img { max-height: 80%; }
+
+/* タイトルカードの「▼」(タップで次へ、2026-10-02) */
+#titleCardHint, #subStoryEndHint { position: absolute; bottom: calc(40px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); font-size: 16px; color: #fff; opacity: 0; pointer-events: none; }
+#titleCardHint.show, #subStoryEndHint.show { animation: titleCardHintBlink 1.2s ease-in-out infinite; }
+@keyframes titleCardHintBlink { 0%, 100% { opacity: 0.2; } 50% { opacity: 0.9; } }
+
+.howto-corner.option-corner { left: calc(14px + 48px + 8px); } /* デッキ編成のOPTION。バトル画面と同じくHOW TOの右隣・同じ形(2026-10-02) */
+
+/* STORY選択(2026-10-02) */
+.story-select-panel { height: auto; }
+#storySelectRows { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.story-select-row {
+    display: flex; align-items: center; gap: 16px; width: 100%;
+    padding: 12px 14px; border-radius: 8px; background: #2a2a2a; color: #fff; text-align: left;
+    font-size: 15px; font-weight: 900; letter-spacing: 2px;
+}
+.story-select-row:active { background: #3a3a3a; }
+.story-select-no { color: #ffd23c; min-width: 80px; }
+.story-select-row.locked { background: #1a1a1a; color: #555; cursor: default; }
+.story-select-row.locked .story-select-no { color: #555; }
+
+/* SUB STORYの一覧もSTORY選択と同じ見た目(2026-10-02) */
+#subStoryListRows.story-select-list { display: flex; flex-direction: column; gap: 5px; margin-top: 2px; }
+/* タイトルが長いので、番号(上)とタイトル(下)の2段にする。5話が小さい画面のウィンドウにも収まるよう、文字と余白を小さめに(2026-10-02) */
+#subStoryListRows .story-select-row { flex-direction: column; align-items: flex-start; gap: 1px; padding: 6px 12px; border-radius: 6px; }
+#subStoryListRows .story-select-no { min-width: 0; font-size: 10px; letter-spacing: 1.5px; white-space: nowrap; }
+.substory-select-name { font-size: 13px; letter-spacing: 1px; }
+/* それでも収まらない画面では、一覧だけを縦にスクロールできるようにする */
+#subStoryOverlay .howto-content { display: flex; flex-direction: column; min-height: 0; height: 100%; }
+#subStoryListView { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+
+/* 勝利後のRESULT(2026-10-02追加): YOU WINの下に小さくまとめる(1画面に収める) */
+#battleResult {
+    display: none; flex-direction: column; align-items: center; gap: 8px;
+    width: min(300px, calc(100% - 40px)); padding: 10px 14px 14px; box-sizing: border-box;
+    background: rgba(0,0,0,0.55); border: 1px solid rgba(255,255,255,0.18); border-radius: 10px;
+    margin-top: -12px; /* YOU WINとの間隔をgapより少し詰める */
+}
+#battleResult.show { display: flex; animation: battleResultIn 0.4s ease-out; }
+@keyframes battleResultIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.br-title { font-size: 12px; font-weight: 900; letter-spacing: 4px; color: #ffd23c; }
+.br-cards { display: flex; justify-content: center; gap: 10px; }
+.br-card { display: flex; align-items: center; gap: 0; }
+/* カード画像は元が30×30(左右に透明の余白あり)なので、引き伸ばさず等倍で出す */
+.br-card img { width: 30px; height: 30px; image-rendering: pixelated; }
+.br-card span { font-size: 18px; font-weight: 900; color: #fff; font-variant-numeric: tabular-nums; min-width: 1.2em; }
+.br-stats { display: grid; grid-template-columns: 1fr; width: 100%; } /* 1列(縦並び)。2列だと「READS WON」が数値と重なるため(2026-10-20) */
+.br-stat {
+    display: flex; justify-content: space-between; align-items: baseline;
+    padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,0.12);
+    font-size: 9px; font-weight: 700; color: #aaa; letter-spacing: 0.5px; white-space: nowrap;
+}
+.br-stat span:last-child { font-size: 14px; font-weight: 900; color: #fff; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+#battleResultNextBtn {
+    margin-top: 4px; background: #a00; border: none; color: #fff;
+    padding: 10px 40px; font-size: 14px; font-weight: bold; letter-spacing: 2px; border-radius: 8px; cursor: pointer;
+}
+
+/* ------- オンライン対戦(ONLINE V.S.、2026-10-03追加) ------- */
+/* 部屋を作る/入る・相手待ち・キャラ選択の画面。キャラ選択はLOCAL V.S.の1P側と同じ部品・同じ赤の帯を使う */
+#sceneOnline.active {
+    display: flex; flex-direction: column;
+    background: linear-gradient(to top,
+        #3a0c0c 0%, #3a0c0c 10%, #340b0b 10%, #340b0b 20%,
+        #2d0909 20%, #2d0909 30%, #270808 30%, #270808 40%,
+        #200707 40%, #200707 50%, #1a0505 50%, #1a0505 60%,
+        #130404 60%, #130404 70%, #0d0303 70%, #0d0303 80%,
+        #060101 80%, #060101 90%, #000000 90%, #000000 100%
+    );
+}
+.online-head {
+    position: relative; flex: none; height: 44px; margin-top: var(--safe-top, 0px);
+    display: flex; align-items: center; justify-content: center;
+    border-bottom: 2px solid #444; background: #111;
+}
+.online-title { font-size: 18px; font-weight: 900; font-style: italic; letter-spacing: 3px; color: #ffd23c; }
+.online-panel {
+    display: none; flex: 1 1 auto; min-height: 0;
+    flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+    padding: 16px 18px calc(16px + env(safe-area-inset-bottom, 0px)); text-align: center;
+}
+.online-panel.show { display: flex; }
+.online-main-btn { min-width: 210px; }
+.online-join-btn { background: #0a50a0; }
+.online-random-btn { background: #b86b00; } /* ランダムマッチ(2026-10-03) */
+.online-search-text { font-size: 18px; font-weight: 900; letter-spacing: 3px; color: #ffd23c; font-variant-numeric: tabular-nums; }
+.online-cpu-box { display: none; flex-direction: column; align-items: center; gap: 10px; padding: 12px 14px; border: 2px solid #444; border-radius: 8px; background: rgba(255,255,255,0.04); }
+.online-cpu-box.show { display: flex; }
+.online-search-error { color: #ff6b6b; white-space: pre-line; word-break: break-all; }
+.online-note { font-size: 11px; color: #aaa; line-height: 1.6; }
+.online-or { font-size: 12px; font-weight: 900; letter-spacing: 3px; color: #666; margin: 0; }
+.online-msg { white-space: pre-line; word-break: break-all; min-height: 1.6em; font-size: 12px; font-weight: 700; letter-spacing: 1px; color: #ffd23c; line-height: 1.6; }
+.online-msg.error { color: #ff6b6b; }
+.online-label { font-size: 13px; font-weight: 900; letter-spacing: 4px; color: #aaa; }
+.online-room-code {
+    font-size: 64px; font-weight: 900; letter-spacing: 14px; padding-left: 14px; color: #fff;
+    font-variant-numeric: tabular-nums; text-shadow: 0 0 16px rgba(255,210,60,0.6);
+}
+.online-waiting { font-size: 13px; font-weight: 900; letter-spacing: 3px; color: #ffd23c; animation: onlineBlink 1.2s steps(2, start) infinite; }
+@keyframes onlineBlink { to { visibility: hidden; } }
+.online-score { font-size: 12px; font-weight: 900; letter-spacing: 2px; color: #ccc; }
+.online-rival { font-size: 12px; font-weight: 900; letter-spacing: 2px; color: #8cc6ff; }
+.online-rival.ready { color: #ffd23c; }
+/* キャラ選択・決着画面の残り時間(2026-10-04) */
+.online-sel-timer, .online-gate-timer { min-height: 1.4em; font-size: 12px; font-weight: 900; letter-spacing: 2px; color: #fff; font-variant-numeric: tabular-nums; }
+.online-gate-timer { margin-top: 10px; }
+.online-sel-timer.hurry, .online-gate-timer.hurry { color: #ff5a5a; }
+/* 名前と勝敗(2026-10-03) */
+.online-rival { text-align: center; line-height: 1.6; }
+.online-rival-who { color: #fff; }
+.online-rival-rec { margin-left: 10px; color: #aaa; }
+.online-name-row { display: flex; align-items: center; gap: 10px; }
+.online-name-label { font-size: 10px; font-weight: 900; letter-spacing: 2px; color: #aaa; }
+.online-name-input { width: 84px; max-width: none; height: 34px; padding: 0 0 0 4px; font-size: 16px; letter-spacing: 4px; text-transform: uppercase; }
+/* 自分の勝敗: 2段(n WIN / n LOSE)で、名前欄(34px)の高さに収める */
+.online-my-record {
+    display: flex; flex-direction: column; justify-content: center; height: 34px; min-width: 56px; text-align: left;
+    font-size: 10px; font-weight: 900; letter-spacing: 1px; line-height: 15px; color: #aaa; font-variant-numeric: tabular-nums;
+}
+.online-my-record .win { color: #ffd23c; }
+/* 連勝が2以上の時だけ3段目に出す(2026-10-12)。34pxに収まるよう行間を詰める */
+.online-my-record.has-streak { font-size: 9px; line-height: 11px; }
+.online-my-record .streak { color: #ff8a3c; }
+/* ロビー: ランダムマッチと、友だちと(CREATE・JOIN)の2つのまとまり */
+.online-card {
+    display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; max-width: 300px; box-sizing: border-box;
+}
+.online-card-friend { padding: 12px 14px 14px; border: 2px solid #3a3a3a; border-radius: 10px; background: rgba(255,255,255,0.04); }
+.online-card-title { font-size: 11px; font-weight: 900; letter-spacing: 3px; color: #ccc; }
+.online-card-sep { width: 80%; border-top: 1px dashed #444; margin: 2px 0; }
+.online-join-row { display: flex; align-items: center; gap: 8px; }
+.online-join-row .online-code-input { width: 96px; max-width: none; font-size: 20px; letter-spacing: 6px; padding: 8px 0 8px 6px; }
+.online-join-row .online-join-btn { min-width: 0; padding: 11px 16px; }
+.vs-result-rival { color: #aaa; }
+#enemyName { cursor: pointer; }
+#onlineRivalCard {
+    display: none; position: absolute; right: 8px; top: 36px; z-index: 23; text-align: right;
+    padding: 6px 12px; border-radius: 8px; background: rgba(0,0,0,0.8); border: 1px solid #555; pointer-events: none;
+}
+#onlineRivalCard.show { display: block; animation: vsResultIn 0.2s ease-out; }
+.online-rival-card-name { font-size: 16px; font-weight: 900; letter-spacing: 3px; color: #fff; }
+.online-rival-card-rec { font-size: 12px; font-weight: 900; letter-spacing: 2px; color: #ffd23c; }
+#onPanelSelect.ready .vs-sel-grid { opacity: 0.45; }
+.online-msg-big { font-size: 28px; font-weight: 900; letter-spacing: 3px; color: #fff; line-height: 1.4; }
+.online-msg-big span { display: block; font-size: 12px; font-weight: 700; letter-spacing: 1px; color: #aaa; }
+#onSelFight {
+    position: absolute; inset: 0; z-index: 40; display: none;
+    flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+    background: rgba(0,0,0,0.55);
+}
+#onSelFight.show { display: flex; animation: vsResultIn 0.3s ease-out; }
+.online-fight-text {
+    font-size: 54px; font-weight: 900; font-style: italic; letter-spacing: 4px; color: #fff;
+    text-shadow: 0 0 18px rgba(255,210,60,0.9);
+}
+.online-fight-names { font-size: 14px; font-weight: 900; letter-spacing: 2px; color: #ffd23c; white-space: pre; }
+/* バトル中: 相手待ちの表示(場の上に小さく)と、決着後のボタン(手札・ボタン部分を覆う) */
+#onlineStatus {
+    display: none; position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 22;
+    padding: 4px 12px; border-radius: 12px; background: rgba(0,0,0,0.7);
+    font-size: 11px; font-weight: 900; letter-spacing: 2px; color: #ffd23c; white-space: nowrap; pointer-events: none;
+}
+#onlineStatus.show { display: block; }
+/* 入力の残り時間(段階4): 場の右上。残り10秒から赤く点滅させる */
+#onlineTimer {
+    display: none; position: absolute; right: 8px; top: 8px; z-index: 22;
+    padding: 4px 10px; border-radius: 12px; background: rgba(0,0,0,0.7);
+    font-size: 11px; font-weight: 900; letter-spacing: 2px; color: #fff; white-space: nowrap; pointer-events: none;
+}
+#onlineTimer.show { display: block; }
+#onlineTimer.hurry { color: #ff5a5a; animation: onlineTimerHurry 0.5s ease-in-out infinite alternate; }
+@keyframes onlineTimerHurry { from { opacity: 1; } to { opacity: 0.45; } }
+#ui.online-gated { position: relative; }
+#onlineGate { display: none; }
+#onlineGate.show {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    position: absolute; inset: 0; z-index: 30; background: rgba(0,0,0,0.88);
+}
+
+/* ============================================================
+   ドット文字(Press Start 2P)への統一(2026-10-04、利用者の指示)
+   BATTLE RUSHの回復表示(HP +5)と同じフォントを、メニュー・ボタン・バトル画面の英数字・見出しに使う。
+   日本語はこのフォントに無いので、自動で通常のフォントになる。ドット文字は太字にすると潰れるので太さは標準にし、
+   横幅が広いぶん文字を小さめ・文字間を狭めにしている
+   ============================================================ */
+:root { --pixel-font: 'Press Start 2P', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif; }
+#titleContinueBtn, #startBtn, #trainingBtn, #versusBtn, #onlineBtn, #rushBtn, #optionBtn, #bonusContentsBtn,
+.logo-main, .logo-sub, .howto-btn, #goBtn, #clrBtn,
+.deck-title, .deck-label, .deck-count, #deckTotalText, #deckConfirmBtn,
+#turnDisplay, #turnStageLabel, .char-name, .vs-name-rot, #vsTurn2,
+#deckInfo, #deckRefreshLabel, #requiredHandSizeLabel, .vs-required-label,
+#skipBtn, #skipStoryBtn, #subStoryReadSkipBtn,
+.howto-content h2, .records-section-title {
+    font-family: var(--pixel-font); font-weight: normal;
+}
+/* タイトルのメニュー */
+#titleContinueBtn, #startBtn, #trainingBtn, #versusBtn, #onlineBtn, #rushBtn, #optionBtn, #bonusContentsBtn { font-size: 11px; letter-spacing: 2px; }
+/* ロゴ(画像が無い時の文字) */
+.logo-main { font-size: 16px; letter-spacing: 2px; }
+.logo-sub { font-size: 9px; letter-spacing: 4px; margin-top: 10px; }
+/* HOW TO / OPTION / 2倍速 / CANCEL / GO! */
+.howto-btn { font-size: 8px; line-height: 1.6; }
+.speed-toggle-btn { font-family: var(--pixel-font); font-weight: normal; font-size: 12px; letter-spacing: 1px; } /* 2026-10-04: BONUS CONTENTSのBATTLE SPEEDの▶︎と同じ書体・サイズ */
+#goBtn { font-size: 14px; letter-spacing: 1px; }
+#clrBtn { font-size: 9px; }
+/* デッキ編成 */
+.deck-title { color: #ccc; font-size: 14px; letter-spacing: 2px; }
+.deck-label { font-size: 11px; width: 74px; letter-spacing: 0; }
+.deck-count { font-size: 15px; }
+#deckTotalText { font-size: 11px; letter-spacing: 1px; }
+#deckConfirmBtn { font-size: 14px; letter-spacing: 3px; }
+/* バトル画面の上(TURN・ステージ・名前) */
+#turnDisplay { font-size: 10px; line-height: 1.5; }
+#turnStageLabel { font-size: 6px; letter-spacing: 0; line-height: 1.6; }
+.char-name { font-size: 8px; letter-spacing: 0; line-height: 1.8; }
+/* バトル画面の下(山札の残り・Refresh・出す枚数の指示) */
+#deckInfo, #deckRefreshLabel { font-size: 8px; }
+#requiredHandSizeLabel { font-size: 9px; letter-spacing: 0; line-height: 1.6; }
+/* SKIP */
+#skipBtn, #skipStoryBtn, #subStoryReadSkipBtn { font-size: 10px; }
+/* OPTION・HOW TO等の見出し */
+.howto-content h2 { font-size: 13px; letter-spacing: 1px; line-height: 1.4; }
+.records-section-title { font-size: 9px; letter-spacing: 1px; line-height: 1.5; }
+.records-section-sub { font-family: var(--pixel-font); font-size: 9px; }
+body.versus-layout #turnDisplay, body.versus-layout #vsTurn2 { font-size: 8px; }
+body.versus-layout .char-name, body.versus-layout .vs-name-rot { font-size: 7px; }
+
+
+/* ドット文字への統一・その2(2026-10-04、利用者の指示): LOCAL V.S.・ONLINE V.S.の画面と、すべてのボタン(OPTIONの中・RETRY/OK/CANCEL等の確認)。
+   ▶︎・×・＋−の記号だけのボタンは、ドット文字に無い記号なので通常のフォントのまま */
+button:not(.speed-toggle-btn):not(.deck-btn):not(.sound-test-play-btn):not(.popup-close):not(.vs-sel-back),
+.vs-sel-name, .vs-sel-badge, .vs-sel-deck, .vs-sel-tile-name, .vs-sel-vs, .vs-sel-random-mark, #vsSelFight,
+.vs-gate-title, .vs-gate-sub, .vs-result-text, .vs-result-score, .vs-deck-info, .vs-deck-refresh,
+.online-title, .online-label, .online-room-code, .online-waiting, .online-search-text, .online-score, .online-rival,
+.online-sel-timer, .online-gate-timer, .online-fight-text, .online-fight-names, #onlineStatus, #onlineTimer, #onlineRivalCard,
+.online-name-label, .online-name-input, .online-code-input, .online-my-record, .online-card-title, .online-or, .online-msg-big {
+    font-family: var(--pixel-font); font-weight: normal; font-style: normal;
+}
+button:not(.speed-toggle-btn):not(.deck-btn):not(.sound-test-play-btn):not(.popup-close):not(.vs-sel-back) { letter-spacing: 1px; }
+/* ドット文字は横幅が広いので、大きい文字・長いボタンは小さめにする(2026-10-04) */
+.online-room-code { font-size: 44px; letter-spacing: 8px; padding-left: 8px; }
+.online-search-text { font-size: 12px; letter-spacing: 1px; }
+.online-title { font-size: 15px; letter-spacing: 2px; }
+.online-fight-text { font-size: 40px; letter-spacing: 2px; }
+.online-fight-names { font-size: 11px; letter-spacing: 1px; }
+.vs-result-text { font-size: 30px; letter-spacing: 1px; }
+.vs-result-score { font-size: 10px; letter-spacing: 1px; line-height: 1.8; }
+#vsSelFight { font-size: 40px; letter-spacing: 2px; }
+.howto-footer button { font-size: 10px; letter-spacing: 0; }
+.online-main-btn, .vs-ready-btn { font-size: 13px; }
+.online-join-row .online-join-btn { font-size: 12px; }
+.vs-sub-btn { font-size: 10px; }
+.online-rival, .online-score { font-size: 10px; letter-spacing: 1px; }
+.vs-sel-tile-name { font-size: 7px; letter-spacing: 0; }
+.online-join-row .online-code-input { font-size: 15px; letter-spacing: 4px; padding-left: 4px; }
+.howto-footer button { font-size: 8px; }
+
+/* ドット文字への統一・その3(2026-10-04、利用者の指示): LOADING、決着画面(YOU WIN/K.O./PERFECT・RESULT)、BATTLE RUSHのRESULT。
+   COMBOはcanvasに描いているので、script.jsのdrawComboCounter側で同じフォントにしている */
+#nowLoadingText, #nowLoadingPercent, #sceneLoadingText,
+#resultText, #resultPerfectText, #resultNoDamageText, #battleResult, #continueBtn, #backTitleBtn,
+#rushResultOverlay {
+    font-family: var(--pixel-font); font-weight: normal;
+}
+#battleResult *, #rushResultOverlay * { font-weight: normal; }
+#nowLoadingText, #sceneLoadingText { font-size: 12px; letter-spacing: 2px; }
+#nowLoadingPercent { font-size: 9px; }
+#resultText { font-size: 34px; letter-spacing: 2px; }
+#resultPerfectText { font-size: 15px; letter-spacing: 1px; margin-bottom: -6px; }
+#resultNoDamageText { font-size: 22px; letter-spacing: 2px; margin-bottom: -6px; }
+.br-title { font-size: 11px; letter-spacing: 3px; }
+.br-card span { font-size: 14px; }
+.br-stat { font-size: 7px; letter-spacing: 0; }
+.br-stat span:last-child { font-size: 11px; }
+#battleResultNextBtn { font-size: 12px; letter-spacing: 2px; }
+#continueBtn { font-size: 12px; }
+#backTitleBtn { font-size: 11px; }
+#rushResultClear { font-size: 24px; letter-spacing: 2px; }
+.rush-result-title { font-size: 18px; letter-spacing: 3px; }
+.rush-result-label { font-size: 9px; letter-spacing: 1px; }
+.rush-result-value { font-size: 20px; letter-spacing: 0; line-height: 1.5; }
+.rush-result-sub { font-size: 8px; letter-spacing: 0; gap: 4px; }
+.rush-new { font-size: 8px; }
+
+/* ===== 2026-10-04 調整(利用者の指示) ===== */
+/* バトル画面上のTURN・数・ステージ名(3行のまま大きく) */
+#turnDisplay { font-size: 12px; line-height: 1.35; }
+#turnStageLabel { font-size: 8px; line-height: 1.5; white-space: nowrap; }
+/* LOCAL V.S.: 中央のTURNは1行(TURN 12)で大きく。数の欄は2桁分の幅・左揃えにして、桁が増えてもTURNが動かないようにする */
+body.versus-layout #turnDisplay, body.versus-layout #vsTurn2 { font-size: 14px; line-height: 1; white-space: nowrap; }
+body.versus-layout .turn-br { display: none; }
+body.versus-layout .turn-num { display: inline-block; width: 2em; margin-left: 0.5em; text-align: left; }
+/* CANCEL: 通常は1行。LOCAL V.S.(縦に細いボタン)ではCAN/CELの2行にしてボタン内に収める */
+.cl-a, .cl-b { display: inline; }
+body.versus-layout #clrBtn .cl-a, body.versus-layout #clrBtn .cl-b, .vs-controls #vsClrBtn2 .cl-a, .vs-controls #vsClrBtn2 .cl-b { display: block; }
+body.versus-layout #clrBtn, .vs-controls #vsClrBtn2 { font-size: 8px; line-height: 1.5; letter-spacing: 0; }
+body.versus-layout #goBtn, .vs-controls #vsGoBtn2 { font-size: 13px; }
+/* 英数字だけの文(CONNECTING...等)・トーストの英数字部分 */
+.pixel-text, .toast-pixel { font-family: var(--pixel-font); font-weight: normal; }
+.toast-head.toast-pixel { font-size: 8px !important; letter-spacing: 2px !important; }
+.toast-small.toast-pixel { font-size: 10px !important; }
+.toast-large.toast-pixel, .toast-line.toast-pixel { font-size: 14px !important; line-height: 1.5; }
+.unlock-toast-tap.toast-pixel { font-size: 7px; letter-spacing: 1px; }
+.online-msg.pixel-text, .online-note.pixel-text { font-size: 10px; letter-spacing: 1px; }
+
+
+/* 2026-10-04: RECORDSの全体達成数・達成率をドット文字に。戻るボタンは廃止(右上の×で、第1階層は閉じる・第2階層以降は1つ戻る) */
+.records-rate-num { font-family: var(--pixel-font); font-weight: normal; font-size: 18px; letter-spacing: 1px; }
+.records-rate-pct { font-family: var(--pixel-font); font-weight: normal; font-size: 11px; }
+/* ------- 画面フィット+左右の余白(2026-10-08) -------
+   html.fit-scale: 幅520px基準のレイアウトのまま、見える領域に合わせてtransformで拡大縮小する(index.html内のインラインJSが--fit-scaleを設定)。
+   body.has-side: 左右に余白がある間だけ、ぼかし背景と左上ロゴを出す */
+html.fit-scale { --app-w: 520px; }
+/* 箱が画面より大きくなる縮小時もflexの中央寄せ(margin:auto)だと上端に張り付くため、画面中央に絶対配置してから拡大縮小する */
+html.fit-scale #appRoot { position: absolute; left: 50%; top: 50%; margin: 0; transform: translate(-50%, -50%) scale(var(--fit-scale, 1)); transform-origin: center center; }
+#sideBg, #sideLogo, #sideRps { display: none; position: fixed; pointer-events: none; }
+#sideBg {
+    inset: -40px; z-index: 0;
+    background: #000 url('../assets/images/backgrounds/bg.PNG') center / cover no-repeat;
+    filter: blur(16px) brightness(0.45) saturate(1.1);
+}
+#sideLogo { top: 14px; left: 16px; z-index: 0; width: calc(var(--side-w, 0px) - 32px); max-width: 210px; height: auto; image-rendering: pixelated; }
+/* 右上の3すくみの図(75×75): ロゴと同じくらいの大きさ(少し小さめ)。ゲーム画面の右端に寄せて置く */
+#sideRps { top: 14px; left: calc(100% - var(--side-w, 0px) + 16px); z-index: 0; width: calc(var(--side-w, 0px) - 32px); max-width: 112px; height: auto; image-rendering: pixelated; }
+body.has-side #sideBg, body.has-side #sideLogo, body.has-side #sideRps { display: block; }
+#appRoot { z-index: 1; }
+
+/* キーボード操作用のカード番号(2026-10-08): マウスのある環境(PC)でだけ表示。スマホ(タッチ)では出さない */
+.key-badge { display: none; }
+@media (hover: hover) and (pointer: fine) {
+    .card .key-badge {
+        display: block; position: absolute; left: 50%; bottom: -14px; transform: translateX(-50%);
+        font: normal 9px/1 var(--pixel-font, monospace); color: #fff; background: rgba(0,0,0,0.7);
+        padding: 3px 5px; border-radius: 3px; pointer-events: none;
+    }
+}
+
+/* 右の余白のワザ一覧(2026-10-09): 3すくみの図の下に全部並べる。余白が広く(body.has-side-wide)、高さにも余裕がある時だけ出す */
+#sideTech {
+    display: none; position: fixed; z-index: 0; pointer-events: none;
+    top: 142px; left: calc(100% - var(--side-w, 0px) + 16px);
+    width: calc(var(--side-w, 0px) - 32px); max-width: 300px;
+    background: rgba(0,0,0,0.45); border-radius: 6px; padding: 8px 10px;
+}
+#sideTech .st-title { font: normal 11px/1 var(--pixel-font, monospace); color: #fff; letter-spacing: 1px; margin-bottom: 4px; }
+#sideTech .records-item { padding: 3px 0; }
+#sideTech .records-item-name { font-size: 11px; }
+#sideTech .records-item-how { font-size: 9px; padding-left: 14px; }
+@media (min-height: 700px) { body.has-side-wide #sideTech { display: block; } }
+
+/* 左の余白のKey Guide(2026-10-09): ロゴの下に操作キーの一覧を出す。右のワザ一覧と同じく、余白が広い時(body.has-side-wide)だけ */
+#sideKeys {
+    display: none; position: fixed; z-index: 0; pointer-events: none;
+    top: 142px; left: 16px;
+    width: calc(var(--side-w, 0px) - 32px); max-width: 300px;
+    background: rgba(0,0,0,0.45); border-radius: 6px; padding: 8px 10px;
+    color: #ddd; font-size: 11px; line-height: 1.4;
+}
+#sideKeys .sk-title { font: normal 11px/1 var(--pixel-font, monospace); color: #fff; letter-spacing: 1px; margin-bottom: 6px; }
+#sideKeys .sk-head { font-weight: 700; color: #ffd23c; margin: 6px 0 2px; }
+#sideKeys .sk-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 2px 8px; padding: 2px 0 2px 8px; border-bottom: 1px solid #262626; }
+#sideKeys .sk-row > span:first-child { color: #aaa; font-size: 10px; }
+#sideKeys .sk-keys { margin-left: auto; white-space: nowrap; }
+#sideKeys kbd {
+    font: normal 10px/1 var(--pixel-font, monospace); color: #fff; background: #333; border: 1px solid #666; border-bottom-width: 2px;
+    border-radius: 3px; padding: 2px 4px; margin: 0 1px;
+}
+@media (min-height: 560px) { body.has-side-wide #sideKeys { display: block; } }
+
+/* キーボードの↑↓でボタンを選んだ時の目印(マウス操作では出ない) */
+button:focus-visible { outline: 2px solid #ffd23c; outline-offset: 2px; }
+
+/* COSTUME: LOCKEDボタンは押せるが、見た目は選べない状態のまま薄く出す(タップで解放条件を表示、2026-10-09) */
+.option-row button.costume-locked-btn { opacity: 0.45; }
+.costume-locked-caption { color: #ffd23c; }
+.costume-locked-caption { white-space: nowrap; font-size: 8px; letter-spacing: 0; }
+
+/* 起動時の「TAP TO START」(2026-10-10): 音がまだ許可されていない時だけ、NOW LOADINGの最後に出してタップを待つ */
+#nowLoadingScreen.ready { cursor: pointer; }
+#nowLoadingScreen.ready #nowLoadingBarTrack, #nowLoadingScreen.ready #nowLoadingPercent { display: none; }
+#nowLoadingScreen.ready #nowLoadingText { color: #fff; font-size: 10px; letter-spacing: 2px; } /* 次に出るBORN MAGAZINE(22px)より小さく */
+
+/* BATTLE RUSH RESULTの称号(2026-10-15)。ドット文字の幅に合わせて小さめ */
+#rushResultRank { font-size: 14px; letter-spacing: 1px; }
+#rushShareBtn { font-size: 10px; }
+
+/* 2026-10-16: 技が決まった時に、その技のカードを光る枠で囲う */
+.slot.card-tech {
+    outline: 2px solid #fff; outline-offset: 2px;
+    animation: techFrame 0.45s ease-in-out infinite alternate;
+}
+.slot.card-tech.active-card { animation: activeCardGlow 0.6s ease-in-out infinite alternate, techFrame 0.45s ease-in-out infinite alternate; }
+@keyframes techFrame {
+    from { outline-color: #fff; filter: drop-shadow(0 0 3px #7df9ff); }
+    to   { outline-color: #7df9ff; filter: drop-shadow(0 0 9px #7df9ff); }
+}
+/* 2026-10-16: 直前のターンで相手が出した手(右下に小さく) */
+#enemyHistory {
+    display: none; position: absolute; right: 4px; top: 32px; z-index: 4; cursor: pointer; -webkit-tap-highlight-color: transparent;
+    flex-direction: column; align-items: flex-start; gap: 3px; padding: 3px 5px 4px; border-radius: 4px;
+    background: rgba(0,0,0,0.6); border: 1px solid rgba(255,255,255,0.25);
+    font-family: var(--pixel-font); font-size: 7px; line-height: 1;
+}
+#enemyHistory .eh-head { color: #cde; letter-spacing: 1px; }
+#enemyHistory.closed { padding: 3px 5px; opacity: 0.8; }
+#enemyHistory .eh-row { display: flex; align-items: center; gap: 3px; }
+#enemyHistory .eh-ago { width: 6px; color: #9aa; text-align: left; margin-right: 2px; } /* 数字の位置を固定(左揃え) */
+#enemyHistory .eh-card { display: inline-flex; align-items: center; justify-content: center; width: 11px; height: 13px; border: 1px solid; border-radius: 2px; }
+#enemyHistory .eh-p { color: #ff6b6b; border-color: #ff6b6b; background: rgba(255,107,107,0.22); }
+#enemyHistory .eh-u { color: #6db4ff; border-color: #6db4ff; background: rgba(109,180,255,0.22); }
+#enemyHistory .eh-g { color: #6fe07c; border-color: #6fe07c; background: rgba(111,224,124,0.22); }
+body.versus-layout #enemyHistory { display: none !important; }
+
+/* iOSで、フェードイン中に絵と文字のブロックが一時的に下へずれる不具合の対策(2026-10-17、0.9.278)。
+   透明度が変わる要素を専用の描画レイヤーに分けて、位置を固定する。フェードする要素を新しく作ったら、ここに追加すること */
+.cine-block { will-change: opacity; transform: translateZ(0); backface-visibility: hidden; }
+#logoContent, #sceneFin, #sceneSubStoryEnd, #subStoryBlock, #titleCardOverlay, #titleCardImg, #titleCardText { will-change: opacity; backface-visibility: hidden; }
+
+/* ONLINE V.S.のロビー(2026-11-11): 名前は上に固定、選ぶボタンはヘッダーと下のHOW TO/OPTIONの間の縦中央 */
+#onPanelLobby { justify-content: flex-start; }
+.online-choices {
+    flex: 1 1 auto; min-height: 0; width: 100%; max-width: 300px;
+    display: flex; flex-direction: column; justify-content: center; gap: 20px; padding-bottom: 56px;
+}
+.online-choices .vs-ready-btn { margin: 0; }
+.online-big-btn { width: 100%; border-radius: 14px; padding: 24px 0 16px; font-size: 17px; }
+.online-choice-row { display: flex; gap: 10px; }
+.online-choice-btn { flex: 1 1 0; min-width: 0; border-radius: 10px; padding: 16px 0 14px; font-size: 12px; line-height: 1.3; }
+.online-friend-btn { background: #b00; }
+.online-cpu-btn { background: #444; }
+.online-big-btn small, .online-choice-btn small { display: block; margin-top: 8px; font-size: 11px; font-weight: 400; letter-spacing: 0; line-height: 1.3; color: #ffe6bf; }
+.online-choice-btn small { margin-top: 6px; color: #ddd; }
+.online-card-plain { padding-bottom: 56px; }
+.online-card-plain { gap: 12px; }
+
+/* 十字キー操作(2026-12-15): 選んでいるカード・GO!/CANCELを点滅させる */
+.card.kb-cursor { z-index: 6; animation: kbCardBlink 0.9s ease-in-out infinite; }
+@keyframes kbCardBlink {
+    0%, 100% { box-shadow: 0 0 6px 2px rgba(255, 210, 60, 0.9); filter: brightness(1.05); }
+    50% { box-shadow: 0 0 18px 7px rgba(255, 242, 168, 1); filter: brightness(1.35); }
+}
+#goBtn:focus-visible, #clrBtn:focus-visible { animation: kbBtnBlink 0.9s ease-in-out infinite; }
+@keyframes kbBtnBlink {
+    0%, 100% { outline-color: #ffd23c; box-shadow: 0 0 4px 1px rgba(255, 210, 60, 0.8); }
+    50% { outline-color: #fff2a8; box-shadow: 0 0 14px 5px rgba(255, 242, 168, 1); }
+}
+
+/* デッキ編成の十字キー操作(2026-12-15): 選んでいる−/＋・FIGHTを点滅させる */
+.deck-btn:focus-visible, #deckConfirmBtn:focus-visible { animation: kbBtnBlink 0.9s ease-in-out infinite; }
+
+/* 文字選択の反転防止(2026-12-16): 連続タップで文字が反転しないように。入力欄は除外 */
+body, #sideTech, #sideTech * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea { -webkit-user-select: text; user-select: text; }
+
+/* キーで選んでいるボタンの点滅(2026-12-17): :focus-visibleは直前にマウス操作があると出ないので、クラスでも光らせる */
+button.kb-focus, input.kb-focus, .vs-sel-tile.kb-focus { outline: 2px solid #ffd23c; outline-offset: 2px; animation: kbBtnBlink 0.9s ease-in-out infinite; }
+
+/* KEY GUIDEのゲームパッド項目(2026-12-17): ボタン表記は丸く、十字キーのkbdと見分ける */
+#sideKeys kbd.pad { border-radius: 50%; padding: 2px 5px; background: #4a3a10; border-color: #ffd23c; color: #ffd23c; }
+
+/* スペシャルスキル(ver. 2.0 試作、2026-12-19) */
+.sp-gauge { width: 100%; height: 6px; background: #1a1a1a; border: 1px solid #777; box-sizing: border-box; position: relative; }
+.sp-fill { height: 100%; width: 0; background: #ffd54a; transition: width 0.25s; }
+.sp-gauge.sp-full .sp-fill { background: #fff3b0; animation: spBlink 0.6s infinite alternate; }
+@keyframes spBlink { from { opacity: 0.5; } to { opacity: 1; box-shadow: 0 0 8px 2px #ffd54a; } }
+.sp-btn { position: absolute; left: 4px; bottom: -2px; z-index: 5; background: #222; color: #ffd54a; border: 2px solid #ffd54a; font-family: inherit; font-size: 11px; font-weight: bold; padding: 6px 10px; cursor: pointer; animation: spBlink 0.6s infinite alternate; }
+.sp-btn:disabled { opacity: 0.4; animation: none; }
+.card-special, .slot.card-special { border-color: #ffd54a !important; box-shadow: 0 0 8px 2px rgba(255, 213, 74, 0.85), 0 0 18px 4px rgba(255, 170, 0, 0.45); }
+#spFlash { position: fixed; inset: 0; pointer-events: none; opacity: 0; z-index: 50; }
+#spFlash.on { animation: spFlashAnim 0.42s ease-out; }
+@keyframes spFlashAnim { 0% { opacity: 0.75; } 100% { opacity: 0; } }
