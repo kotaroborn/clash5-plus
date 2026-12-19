@@ -3911,15 +3911,17 @@ function spUpdateUI() {
         el.style.width = (v / SP.MAX * 100) + '%';
         box.classList.toggle('sp-full', v >= SP.MAX);
     });
-    const btn = document.getElementById('spBtn');
-    if (!btn) return;
-    if (!spEnabled()) { btn.style.display = 'none'; return; }
-    const can = spEnabled() && state.spGauge.P >= SP.MAX && state.battleReady && !state.resolving && !state.hands.some(isSpecialCard)
-        && !(state.requiredHandSize && filledCount() >= state.requiredHandSize) && filledCount() < 5;
-    btn.style.display = spEnabled() && state.spGauge.P >= SP.MAX ? '' : 'none';
-    btn.disabled = !can;
-    btn.textContent = 'SPECIAL (' + state.spType.P + ')';
-    btn.style.borderColor = btn.style.color = SP.COLORS[state.spType.P];
+    // 手札5枚とは別枠で、右隣に置いたスペシャルスキルのカード。ゲージが溜まるまではグレー、満タンで金色に光って選べる
+    const card = document.getElementById('spCard');
+    if (!card) return;
+    if (!spEnabled()) { card.style.display = 'none'; return; }
+    card.style.display = '';
+    const used = state.hands.some(isSpecialCard);
+    const full = state.spGauge.P >= SP.MAX && !used;
+    applyCardVisual(card, full ? 'SP_' + state.spType.P : state.spType.P);
+    card.classList.toggle('sp-on', full);
+    card.classList.toggle('sp-off', !full);
+    card.style.borderColor = full ? SP.COLORS[state.spType.P] : '';
 }
 function playSpecial() {
     if (state.resolving || !state.battleReady || !spEnabled() || state.spGauge.P < SP.MAX) return;
